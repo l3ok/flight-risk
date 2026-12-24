@@ -1,0 +1,206 @@
+import FlightRiskCore
+import SwiftUI
+
+struct PlayView: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        if let match = model.match {
+            ZStack {
+                VStack(spacing: 8) {
+                    header(match)
+                    Scoreboard(match: match)
+                    HStack(alignment: .center, spacing: 10) {
+                        Gerald(mood: model.mood, beat: model.quipCount).frame(width: 62)
+                        SpeechBubble(text: model.quip)
+                    }
+                    turnStrip(match)
+                    Group {
+                        if model.keypad {
+                            KeypadView { model.record(.dart($0)) }
+                        } else {
+                            BoardView { model.record(.dart($0)) }
+                        }
+                    }
+                    .frame(maxHeight: .infinity)
+                    controls(match)
+                }
+                .padding(.horizontal, 14)
+                .padding(.bottom, 8)
+
+                if match.state.isOver { WinnerView(match: match) }
+            }
+        }
+    }
+
+    private func header(_ match: Match) -> some View {
+        HStack {
+            Button("‹ Menu") { model.screen = .home }.font(.headline)
+            Spacer()
+            Text("\(match.config.kind.emoji) \(match.config.kind.title)").font(.headline.weight(.heavy))
+            Spacer()
+            Text(roundText(match.state)).font(.subheadline.weight(.bold)).frame(minWidth: 62, alignment: .trailing)
+        }
+    }
+
+    private func roundText(_ s: GameState) -> String {
+        s.roundLimit.map { "R \(min(s.round, $0))/\($0)" } ?? "R \(s.round)"
+    }
+
+    /// The darts of this turn; just after a turn ends it shows what the last player threw.
+    private func turnStrip(_ match: Match) -> some View {
+        let s = match.state
+        let fresh = s.turnDarts.isEmpty
+        let darts = fresh ? (s.lastTurn?.darts ?? []) : s.turnDarts
+        return VStack(spacing: 2) {
+            HStack(spacing: 8) {
+                ForEach(0..<3, id: \.self) { i in
+                    Text(i < darts.count ? darts[i].label : "➶")
+                        .font(.headline.weight(.black))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 7)
+                        .sticker(i < darts.count ? Theme.sun : Theme.cream.opacity(0.5))
+                        .opacity(fresh && i < darts.count ? 0.55 : 1)
+                }
+            }
+            Text(hint(match))
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(Theme.mint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(.top, 4)
+                .accessibilityIdentifier("hint")
+        }
+    }
+
+    private func hint(_ match: Match) -> String {
+        let s = match.state
+        let name = match.players[s.current].name
+        let me = s.players[s.current]
+        switch match.config.kind {
+        case .x01:
+            if !me.opened { return "\(name): hit any double to get in" }
+            if let route = s.checkoutHint { return "\(name), finish with \(route.map(\.label).joined(separator: " · "))" }
+        case .clock: return "\(name), aim for \(me.progress < 20 ? String(me.progress + 1) : "the BULL")"
+        case .shanghai: return "\(name), aim for \(s.shanghaiTarget)s"
+        case .halveIt: return "\(name), hit \(s.halveTarget.label) or lose half"
+        case .killer:
+            return me.isKiller ? "\(name), go hunting" : "\(name), hit \(match.config.casualKiller ? "" : "double ")\(s.killerNumber(s.current)) to arm yourself"
+        case .cricket, .countUp: break
+        }
+        return "\(name) to throw"
+    }
+
+    private func controls(_ match: Match) -> some View {
+        HStack(spacing: 12) {
+            Button("↩︎ Undo") { model.undo() }
+                .buttonStyle(BigButtonStyle(fill: Theme.tomato))
+                .disabled(!match.canUndo)
+                .accessibilityIdentifier("undo")
+            Button(model.keypad ? "🎯 Board" : "🔢 Keypad") { model.keypad.toggle() }
+                .buttonStyle(BigButtonStyle(fill: Theme.cream))
+                .accessibilityIdentifier("toggle-input")
+            Button("Next ›") { model.record(.pass) }
+                .buttonStyle(BigButtonStyle(fill: Theme.sky))
+                .accessibilityIdentifier("next")
+        }
+    }
+}
+
+struct Scoreboard: View {
+    let match: Match
+
+    var body: some View {
+        if match.config.kind == .cricket {
+            cricket
+        } else {
+            ScrollViewReader { scroll in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(match.players.indices, id: \.self) { card($0).id($0) }
+                    }
+                    .padding(.vertical, 4)
+                    .padding(.trailing, 6)
+                }
+                .onChange(of: match.state.current) { i in withAnimation { scroll.scrollTo(i) } }
+            }
+        }
+    }
+
+    private func card(_ i: Int) -> some View {
+        let s = match.state.players[i]
+        let active = i == match.state.current && !match.state.isOver
+        return VStack(spacing: 0) {
+            Text("\(match.players[i].avatar) \(match.players[i].name)").font(.subheadline.weight(.heavy)).lineLimit(1)
+            Text(big(i))
+                .font(.system(size: active ? 54 : 34, weight: .black, design: .rounded))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .accessibilityIdentifier("score-\(i)")
+            Text(small(i)).font(.caption2.weight(.bold)).lineLimit(1)
+        }
+        .padding(8)
+        .frame(width: match.players.count <= 2 ? (active ? 190 : 140) : (active ? 150 : 110), height: 108)
+        .sticker(s.isOut ? .gray : active ? Theme.sun : Theme.cream)
+        .opacity(s.isOut ? 0.6 : 1)
+    }
+
+    private func big(_ i: Int) -> String {
+        let s = match.state.players[i]
+        switch match.config.kind {
+        case .killer: return s.isOut ? "💀" : String(match.state.killerNumber(i))
+        case .clock: return s.progress < 20 ? String(s.progress + 1) : s.progress == 20 ? "BULL" : "✓"
+        default: return String(s.score)
+        }
+    }
+
+    private func small(_ i: Int) -> String {
+        let s = match.state.players[i]
+        switch match.config.kind {
+        case .x01, .countUp: return String(format: "avg %.1f", s.average)
+        case .killer:
+            if s.isOut { return "eliminated" }
+            return (s.isKiller ? "🔪 " : "") + (s.lives <= 5 ? String(repeating: "❤️", count: s.lives) : "❤️×\(s.lives)")
+        case .clock: return "\(min(s.progress, 20)) of 20 down"
+        default: return "points"
+        }
+    }
+
+    /// Cricket needs the marks side by side, so it gets a table.
+    private var cricket: some View {
+        let symbols = ["·", "╱", "✕", "Ⓧ"]
+        return Grid(horizontalSpacing: 4, verticalSpacing: 2) {
+            GridRow {
+                Text("")
+                ForEach(GameState.cricketNumbers, id: \.self) { n in
+                    Text(n == 25 ? "B" : String(n)).font(.caption.weight(.black))
+                }
+                Text("PTS").font(.caption.weight(.black))
+            }
+            ForEach(match.players.indices, id: \.self) { i in
+                let active = i == match.state.current && !match.state.isOver
+                GridRow {
+                    Text("\(match.players[i].avatar) \(match.players[i].name)")
+                        .font(.caption.weight(.heavy))
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ForEach(GameState.cricketNumbers, id: \.self) { n in
+                        Text(symbols[match.state.players[i].marks[n, default: 0]])
+                            .font(.system(size: 17, weight: .black))
+                            .frame(width: 24)
+                    }
+                    Text(String(match.state.players[i].score))
+                        .font(.title3.weight(.black))
+                        .monospacedDigit()
+                        .frame(minWidth: 36)
+                        .accessibilityIdentifier("score-\(i)")
+                }
+                .padding(.vertical, 1)
+                .background(active ? Theme.sun : .clear)
+            }
+        }
+        .padding(8)
+        .sticker()
+    }
+}

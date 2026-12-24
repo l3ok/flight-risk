@@ -1,0 +1,72 @@
+import XCTest
+
+/// Plays through the app and attaches screenshots, so CI can show what it looks like without a phone.
+final class TourTests: XCTestCase {
+    let app = XCUIApplication()
+
+    override func setUp() {
+        continueAfterFailure = false
+        app.launchArguments = ["-uitest"]
+        app.launch()
+    }
+
+    private func shot(_ name: String) {
+        let a = XCTAttachment(screenshot: app.screenshot())
+        a.name = name; a.lifetime = .keepAlways
+        add(a)
+    }
+
+    private func tap(_ id: String) {
+        let b = app.buttons[id].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 5), "no button \(id)")
+        // Setup is a scroll view, so bring lower buttons into reach.
+        for _ in 0..<6 where !b.isHittable { app.swipeUp() }
+        b.tap()
+    }
+
+    private func addPlayer(_ name: String) {
+        tap("add-player")
+        let field = app.textFields["name"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(name)
+        tap("save-player")
+    }
+
+    func testTour() {
+        shot("01-home")
+        tap("New game")
+        shot("02-setup")
+        addPlayer("Thandi")
+        addPlayer("Gary")
+        shot("03-players")
+        tap("start")
+        shot("04-board")
+        // A tap in the middle of the board is a bullseye.
+        app.otherElements["board"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        shot("05-after-bull")
+        tap("undo")
+        tap("toggle-input")
+        for _ in 0..<3 { tap("mult-3"); tap("key-20") }
+        shot("06-maximum")
+
+        for (game, name) in [("cricket", "07-cricket"), ("killer", "08-killer"), ("shanghai", "09-shanghai")] {
+            tap("‹ Menu")
+            tap("New game")
+            for _ in 0..<3 { app.swipeDown() }
+            tap("game-\(game)")
+            tap("start")
+            // Starting over an unfinished game asks first.
+            let bin = app.buttons["Bin it and start"]
+            if bin.waitForExistence(timeout: 2) { bin.tap() }
+            shot(name)
+        }
+        // Single, double and treble 1 is a Shanghai: instant win.
+        for m in 1...3 { tap("mult-\(m)"); tap("key-1") }
+        XCTAssertTrue(app.staticTexts["winner"].waitForExistence(timeout: 5))
+        shot("10-winner")
+        tap("Main menu")
+        tap("Hall of fame")
+        shot("11-hall-of-fame")
+    }
+}

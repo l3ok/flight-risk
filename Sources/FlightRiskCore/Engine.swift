@@ -1,0 +1,362 @@
+import Foundation
+
+public struct PlayerState: Equatable, Sendable {
+    /// Remaining score in X01, points otherwise.
+    public var score = 0
+    /// Cricket marks by number (0...3).
+    public var marks: [Int: Int] = [:]
+    /// Around the Clock: 0...19 are the numbers 1...20, 20 is the bull, 21 is finished.
+    public var progress = 0
+    public var lives = 0
+    public var isKiller = false
+    /// X01 double in: has the opening double been hit?
+    public var opened = true
+    public var turns = 0
+    public var dartsThrown = 0
+    /// Points that counted, for the per-turn average.
+    public var pointsScored = 0
+    public var isOut = false
+
+    public var average: Double { dartsThrown == 0 ? 0 : Double(pointsScored) * 3 / Double(dartsThrown) }
+}
+
+public enum EventKind: String, CaseIterable, Sendable {
+    // Highest priority first: the commentator talks about the first one it finds.
+    case win, draw, shanghai, eliminated, selfHit, bust, maximum, halved, becameKiller, lifeTaken, closed, bigTurn,
+         bullseye, awfulTurn, threeMisses, leadChange, treble, miss, opened
+}
+
+public struct GameEvent: Equatable, Sendable {
+    public let kind: EventKind
+    public let player: Int
+    public var victim: Int? = nil
+    public var value: Int? = nil
+    public init(_ kind: EventKind, _ player: Int, victim: Int? = nil, value: Int? = nil) {
+        self.kind = kind; self.player = player; self.victim = victim; self.value = value
+    }
+}
+
+public struct TurnSummary: Equatable, Sendable {
+    public let player: Int
+    public let darts: [Dart]
+    public let points: Int
+    public let bust: Bool
+}
+
+/// The whole position of a game. It is only ever built by replaying entries, so undo is just dropping the last one.
+public struct GameState: Equatable, Sendable {
+    public let config: GameConfig
+    public private(set) var players: [PlayerState]
+    public private(set) var current = 0
+    public private(set) var turnDarts: [Dart] = []
+    public private(set) var lastTurn: TurnSummary?
+    /// Empty while the game is running; more than one entry is a draw.
+    public private(set) var winners: [Int] = []
+
+    private var turnStart: PlayerState
+    private var turnPoints = 0
+    private var leader: Int?
+
+    public var isOver: Bool { !winners.isEmpty }
+    public var dartsLeft: Int { 3 - turnDarts.count }
+    /// 1-based round of the player about to throw.
+    public var round: Int { players[current].turns + 1 }
+
+    public var roundLimit: Int? {
+        switch config.kind {
+        case .shanghai: return config.shanghaiRounds
+        case .halveIt: return HalveTarget.rounds.count
+        case .countUp: return config.countUpRounds
+        default: return nil
+        }
+    }
+
+    public var halveTarget: HalveTarget { HalveTarget.rounds[min(round, HalveTarget.rounds.count) - 1] }
+    public var shanghaiTarget: Int { min(round, config.shanghaiRounds) }
+
+    public init(config: GameConfig, playerCount: Int) {
+        precondition(playerCount >= 1)
+        self.config = config
+        var p = PlayerState()
+        switch config.kind {
+        case .x01: p.score = config.x01Start; p.opened = !config.doubleIn
+        case .halveIt: p.score = 40
+        case .killer: p.lives = config.killerLives
+        default: break
+        }
+        players = Array(repeating: p, count: playerCount)
+        turnStart = p
+    }
+
+    public func killerNumber(_ player: Int) -> Int {
+        player < config.killerNumbers.count ? config.killerNumbers[player] : player + 1
+    }
+
+    /// Fewest darts that finish from the current X01 score, or nil.
+    public var checkoutHint: [Dart]? {
+        guard config.kind == .x01, !isOver, players[current].opened else { return nil }
+        return Checkout.route(players[current].score, darts: dartsLeft, doubleOut: config.doubleOut)
+    }
+
+    @discardableResult
+    public mutating func apply(_ entry: Entry) -> [GameEvent] {
+        guard !isOver else { return [] }
+        var events: [GameEvent] = []
+        switch entry {
+        case .pass:
+            endTurn(bust: false, into: &events)
+        case .dart(let dart):
+            turnDarts.append(dart)
+            players[current].dartsThrown += 1
+            if dart.isMiss { events.append(GameEvent(.miss, current)) }
+            if dart.number == 25 && dart.multiplier == 2 { events.append(GameEvent(.bullseye, current)) }
+            if dart.multiplier == 3 { events.append(GameEvent(.treble, current, value: dart.number)) }
+            var bust = false
+            switch config.kind {
+            case .x01: bust = x01(dart, &events)
+            case .cricket: cricket(dart, &events)
+            case .clock: clock(dart, &events)
+            case .killer: killer(dart, &events)
+            case .shanghai: shanghai(dart, &events)
+            case .halveIt: if halveTarget.matches(dart) { add(dart.score) }
+            case .countUp: add(dart.score)
+            }
+            if isOver {
+                lastTurn = TurnSummary(player: current, darts: turnDarts, points: turnPoints, bust: false)
+            } else if bust || turnDarts.count == 3 || players[current].isOut {
+                endTurn(bust: bust, into: &events)
+            }
+        }
+        return events.sorted { Self.priority($0.kind) < Self.priority($1.kind) }
+    }
+
+    private static func priority(_ k: EventKind) -> Int { EventKind.allCases.firstIndex(of: k)! }
+
+    private mutating func add(_ points: Int) {
+        players[current].score += points
+        players[current].pointsScored += points
+        turnPoints += points
+    }
+
+    private mutating func win(_ who: [Int], _ events: inout [GameEvent]) {
+        winners = who
+        events.append(GameEvent(who.count == 1 ? .win : .draw, who[0]))
+    }
+
+    // MARK: - Games
+
+    private mutating func x01(_ d: Dart, _ events: inout [GameEvent]) -> Bool {
+        var p = players[current]
+        if !p.opened {
+            guard d.isDouble else { return false }
+            p.opened = true
+            events.append(GameEvent(.opened, current))
+        }
+        let left = p.score - d.score
+        if left < 0 || (config.doubleOut && (left == 1 || (left == 0 && !d.isDouble))) {
+            events.append(GameEvent(.bust, current))
+            players[current].score = turnStart.score
+            players[current].opened = turnStart.opened
+            players[current].pointsScored = turnStart.pointsScored
+            turnPoints = 0
+            return true
+        }
+        p.score = left
+        p.pointsScored += d.score
+        turnPoints += d.score
+        players[current] = p
+        if left == 0 { win([current], &events) }
+        return false
+    }
+
+    public static let cricketNumbers = [20, 19, 18, 17, 16, 15, 25]
+
+    private mutating func cricket(_ d: Dart, _ events: inout [GameEvent]) {
+        if Self.cricketNumbers.contains(d.number) {
+            let before = players[current].marks[d.number, default: 0]
+            let total = before + d.multiplier
+            players[current].marks[d.number] = min(total, 3)
+            if before < 3 && total >= 3 { events.append(GameEvent(.closed, current, value: d.number)) }
+            let surplus = total - max(before, 3)
+            let open = players.indices.filter { $0 != current && players[$0].marks[d.number, default: 0] < 3 }
+            if surplus > 0 && !open.isEmpty {
+                let points = surplus * d.number
+                turnPoints += points
+                players[current].pointsScored += points
+                if config.cutThroat {
+                    for i in open { players[i].score += points }
+                } else {
+                    players[current].score += points
+                }
+            }
+        }
+        // The thrower is checked first, but cut-throat points can also put someone else in front.
+        let seats = [current] + players.indices.filter { $0 != current }
+        for i in seats where Self.cricketNumbers.allSatisfy({ players[i].marks[$0, default: 0] == 3 }) {
+            let mine = players[i].score
+            if players.allSatisfy({ config.cutThroat ? mine <= $0.score : mine >= $0.score }) {
+                win([i], &events)
+                return
+            }
+        }
+    }
+
+    private mutating func clock(_ d: Dart, _ events: inout [GameEvent]) {
+        let progress = players[current].progress
+        let target = progress < 20 ? progress + 1 : 25
+        guard d.number == target else { return }
+        // Turbo skips numbers but never the bull.
+        players[current].progress = progress < 20 ? min(progress + (config.turbo ? d.multiplier : 1), 20) : 21
+        players[current].score = players[current].progress
+        turnPoints += 1
+        if players[current].progress == 21 { win([current], &events) }
+    }
+
+    private mutating func killer(_ d: Dart, _ events: inout [GameEvent]) {
+        guard !d.isMiss, let owner = players.indices.first(where: { killerNumber($0) == d.number }),
+              !players[owner].isOut else { return }
+        let strength = config.casualKiller ? d.multiplier : (d.isDouble ? 1 : 0)
+        guard strength > 0 else { return }
+        if !players[current].isKiller {
+            if owner == current {
+                players[current].isKiller = true
+                events.append(GameEvent(.becameKiller, current))
+            }
+            return
+        }
+        players[owner].lives = max(players[owner].lives - strength, 0)
+        events.append(GameEvent(owner == current ? .selfHit : .lifeTaken, current, victim: owner, value: strength))
+        if players[owner].lives == 0 {
+            players[owner].isOut = true
+            events.append(GameEvent(.eliminated, current, victim: owner))
+            let alive = players.indices.filter { !players[$0].isOut }
+            if alive.count == 1 { win(alive, &events) }
+        }
+    }
+
+    private mutating func shanghai(_ d: Dart, _ events: inout [GameEvent]) {
+        let target = shanghaiTarget
+        guard d.number == target else { return }
+        add(d.score)
+        if Set(turnDarts.filter { $0.number == target }.map(\.multiplier)).count == 3 {
+            events.append(GameEvent(.shanghai, current))
+            win([current], &events)
+        }
+    }
+
+    // MARK: - Turns
+
+    private mutating func endTurn(bust: Bool, into events: inout [GameEvent]) {
+        let seat = current
+        if config.kind == .halveIt && !turnDarts.contains(where: halveTarget.matches) {
+            players[seat].score /= 2
+            events.append(GameEvent(.halved, seat, value: players[seat].score))
+        }
+        if config.kind == .x01 || config.kind == .countUp {
+            if turnPoints == 180 { events.append(GameEvent(.maximum, seat, value: 180)) }
+            else if turnPoints >= 100 { events.append(GameEvent(.bigTurn, seat, value: turnPoints)) }
+            else if !bust && turnDarts.count == 3 && turnPoints > 0 && turnPoints <= 26 {
+                events.append(GameEvent(.awfulTurn, seat, value: turnPoints))
+            }
+        }
+        if turnDarts.count == 3 && turnDarts.allSatisfy(\.isMiss) { events.append(GameEvent(.threeMisses, seat)) }
+
+        lastTurn = TurnSummary(player: seat, darts: turnDarts, points: turnPoints, bust: bust)
+        players[seat].turns += 1
+
+        if let now = soleLeader() {
+            if let before = leader, before != now { events.append(GameEvent(.leadChange, now, victim: before)) }
+            leader = now
+        }
+
+        if let limit = roundLimit, players.allSatisfy({ $0.turns >= limit }) {
+            let best = players.map(\.score).max()!
+            win(players.indices.filter { players[$0].score == best }, &events)
+            return
+        }
+        repeat { current = (current + 1) % players.count } while players[current].isOut
+        turnDarts = []
+        turnPoints = 0
+        turnStart = players[current]
+    }
+
+    private func soleLeader() -> Int? {
+        guard players.count > 1 else { return nil }
+        let key: (PlayerState) -> Int
+        switch config.kind {
+        case .x01: key = { -$0.score }
+        case .cricket: key = { config.cutThroat ? -$0.score : $0.score }
+        case .shanghai, .halveIt, .countUp: key = { $0.score }
+        case .clock: key = { $0.progress }
+        case .killer: key = { $0.lives }
+        }
+        let values = players.map(key)
+        let best = values.max()!
+        let top = values.indices.filter { values[$0] == best }
+        return top.count == 1 ? top[0] : nil
+    }
+}
+
+/// A game in progress: the setup plus every entry made so far.
+public struct Match: Codable, Equatable, Identifiable, Sendable {
+    public var id: UUID
+    public var date: Date
+    public let config: GameConfig
+    public let players: [Player]
+    public private(set) var entries: [Entry] = []
+    public private(set) var state: GameState
+
+    public init(config: GameConfig, players: [Player], id: UUID = UUID(), date: Date = Date()) {
+        var config = config
+        if config.kind == .killer && config.killerNumbers.count != players.count {
+            config.killerNumbers = Array((1...20).shuffled().prefix(players.count))
+        }
+        self.id = id; self.date = date; self.config = config; self.players = players
+        state = GameState(config: config, playerCount: players.count)
+    }
+
+    @discardableResult
+    public mutating func record(_ entry: Entry) -> [GameEvent] {
+        guard !state.isOver else { return [] }
+        entries.append(entry)
+        return state.apply(entry)
+    }
+
+    public var canUndo: Bool { !entries.isEmpty }
+
+    public mutating func undo() {
+        guard canUndo else { return }
+        entries.removeLast()
+        state = Self.replay(config, players.count, entries)
+    }
+
+    private static func replay(_ config: GameConfig, _ count: Int, _ entries: [Entry]) -> GameState {
+        var s = GameState(config: config, playerCount: count)
+        for e in entries { s.apply(e) }
+        return s
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, date, config, players, entries }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        date = try c.decode(Date.self, forKey: .date)
+        config = try c.decode(GameConfig.self, forKey: .config)
+        players = try c.decode([Player].self, forKey: .players)
+        entries = try c.decode([Entry].self, forKey: .entries)
+        guard !players.isEmpty else {
+            throw DecodingError.dataCorruptedError(forKey: .players, in: c, debugDescription: "no players")
+        }
+        state = Self.replay(config, players.count, entries)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(date, forKey: .date)
+        try c.encode(config, forKey: .config)
+        try c.encode(players, forKey: .players)
+        try c.encode(entries, forKey: .entries)
+    }
+}
