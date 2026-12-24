@@ -1,6 +1,6 @@
 name: CI
+# Started by hand only: macOS minutes are expensive on a private repository.
 on:
-  push:
   workflow_dispatch:
 
 jobs:
