@@ -101,13 +101,20 @@ THEMED = {
 for theme, sounds in THEMED.items():
     SOUNDS.update({f"{theme}_{name}": samples for name, samples in sounds.items()})
 
+def loud(samples, drive=3.0):
+    """Tablet speakers are small: bring each effect to full scale, then squash the peaks to lift the body of it.
+    The squashing also adds overtones, so low thumps can be heard at all."""
+    peak = max(map(abs, samples)) or 1
+    return [math.tanh(drive * s / peak) / math.tanh(drive) for s in samples]
+
+
 (ROOT / "Sounds").mkdir(parents=True, exist_ok=True)
 for name, samples in SOUNDS.items():
     with wave.open(str(ROOT / "Sounds" / f"{name}.wav"), "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(RATE)
-        w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, s)) * 30000)) for s in samples))
+        w.writeframes(b"".join(struct.pack("<h", int(s * 32000)) for s in loud(samples)))
 
 
 def icon(size=1024, ss=3):
