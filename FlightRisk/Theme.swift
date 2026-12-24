@@ -23,6 +23,8 @@ struct Adaptive<Wide: View, Tall: View>: View {
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
+        // Otherwise the keyboard shrinks the height and a portrait iPad looks "wide" mid-typing.
+        .ignoresSafeArea(.keyboard)
     }
 }
 

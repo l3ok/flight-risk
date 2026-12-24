@@ -10,7 +10,12 @@ final class TourTests: XCTestCase {
         app.launchArguments = ["-uitest"]
         app.launch()
         // The same tour doubles as the iPad landscape check.
-        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            sleep(2)
+            let window = app.windows.firstMatch.frame
+            XCTAssertGreaterThan(window.width, window.height, "the iPad tour must run in landscape")
+        }
     }
 
     private func shot(_ name: String) {

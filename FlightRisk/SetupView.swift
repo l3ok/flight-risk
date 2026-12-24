@@ -198,30 +198,31 @@ struct AddPlayerView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 18) {
-                TextField("Name (or dreadful nickname)", text: $name)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.title3)
-                    .focused($typing)
-                    .autocorrectionDisabled()
-                    .submitLabel(.done)
-                    .onSubmit(save)
-                    .accessibilityIdentifier("name")
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6)) {
-                    ForEach(Self.avatars, id: \.self) { a in
-                        Button(a) { avatar = a }
-                            .font(.largeTitle)
-                            .padding(4)
-                            .background(Circle().fill(a == avatar ? Theme.sun : .clear))
+            ScrollView {
+                VStack(spacing: 18) {
+                    TextField("Name (or dreadful nickname)", text: $name)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.title3)
+                        .focused($typing)
+                        .autocorrectionDisabled()
+                        .submitLabel(.done)
+                        .onSubmit(save)
+                        .accessibilityIdentifier("name")
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6)) {
+                        ForEach(Self.avatars, id: \.self) { a in
+                            Button(a) { avatar = a }
+                                .font(.largeTitle)
+                                .padding(4)
+                                .background(Circle().fill(a == avatar ? Theme.sun : .clear))
+                        }
                     }
+                    Button("Add them", action: save)
+                        .buttonStyle(BigButtonStyle())
+                        .disabled(trimmed.isEmpty)
+                        .accessibilityIdentifier("save-player")
                 }
-                Button("Add them", action: save)
-                    .buttonStyle(BigButtonStyle())
-                    .disabled(trimmed.isEmpty)
-                    .accessibilityIdentifier("save-player")
-                Spacer()
+                .padding(20)
             }
-            .padding(20)
             .navigationTitle("Fresh meat")
             .toolbar { Button("Cancel") { dismiss() } }
             .onAppear { typing = true }

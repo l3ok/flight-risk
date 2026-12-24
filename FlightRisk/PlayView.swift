@@ -174,7 +174,8 @@ struct Scoreboard: View {
         return VStack(spacing: 0) {
             Text("\(match.players[i].avatar) \(match.players[i].name)").font(.subheadline.weight(.heavy)).lineLimit(1)
             Text(big(i))
-                .font(.system(size: active ? 54 : 34, weight: .black, design: .rounded))
+                // Bigger on iPad, which gets read from the throwing line.
+                .font(.system(size: active ? (wide ? 90 : 54) : (wide ? 52 : 34), weight: .black, design: .rounded))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
@@ -182,7 +183,7 @@ struct Scoreboard: View {
             Text(small(i)).font(.caption2.weight(.bold)).lineLimit(1)
         }
         .padding(8)
-        .frame(width: wide ? nil : match.players.count <= 2 ? (active ? 190 : 140) : (active ? 150 : 110), height: 108)
+        .frame(width: wide ? nil : match.players.count <= 2 ? (active ? 190 : 140) : (active ? 150 : 110), height: wide ? 160 : 108)
         .frame(maxWidth: wide ? .infinity : nil)
         .sticker(s.isOut ? .gray : active ? Theme.sun : Theme.cream)
         .opacity(s.isOut ? 0.6 : 1)
