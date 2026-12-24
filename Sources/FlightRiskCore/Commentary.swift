@@ -11,23 +11,54 @@ public struct SeededGenerator: RandomNumberGenerator, Sendable {
     }
 }
 
-/// Gerald, the dartboard with opinions.
+/// Who is doing the heckling. Each theme brings its own.
+public enum Narrator: String, CaseIterable, Sendable {
+    case gerald, robot, pirate, ghost
+}
+
+/// Things worth saying that aren't caused by a dart.
+public enum Moment: CaseIterable, Sendable {
+    case greeting, start, undo, idle
+}
+
 public struct Commentator: Sendable {
     private var rng: SeededGenerator
-    private var decks: [EventKind: [String]] = [:]
+    private var decks: [String: [String]] = [:]
+    private var last = ""
 
     public init(seed: UInt64) { rng = SeededGenerator(seed: seed) }
 
     /// One remark about the most interesting thing that just happened, or nil to stay quiet.
-    public mutating func remark(_ events: [GameEvent], names: [String]) -> String? {
+    public mutating func remark(_ events: [GameEvent], names: [String], narrator: Narrator = .gerald,
+                                gentle: Bool = false) -> String? {
         guard let e = events.first else { return nil }
-        // Gerald doesn't comment on every single stray or treble.
+        // Nobody wants a comment on every single stray or treble.
         if (e.kind == .miss || e.kind == .treble) && Bool.random(using: &rng) { return nil }
-        var deck = decks[e.kind] ?? []
-        if deck.isEmpty { deck = Self.lines[e.kind]!.shuffled(using: &rng) }
-        let line = deck.removeLast()
-        decks[e.kind] = deck
+        // Separate decks with and without a victim, so one never deals the other's lines.
+        let line = draw("\(e.kind) \(narrator) \(gentle) \(e.victim != nil)") {
+            // Solo games have nobody to point at.
+            Self.pool(e.kind, narrator, gentle: gentle).filter { e.victim != nil || !$0.contains("{victim}") }
+        }
         return Self.fill(line, e, names)
+    }
+
+    public mutating func line(_ moment: Moment, name: String = "", narrator: Narrator = .gerald,
+                              gentle: Bool = false) -> String {
+        draw("\(moment) \(narrator) \(gentle)") { Self.pool(moment, narrator, gentle: gentle) }
+            .replacing("{player}", with: name)
+    }
+
+    /// Deals from a shuffled deck, so nothing repeats until the whole pool has been used.
+    private mutating func draw(_ key: String, _ pool: () -> [String]) -> String {
+        var deck = decks[key] ?? []
+        if deck.isEmpty {
+            deck = pool().shuffled(using: &rng)
+            // A reshuffle mustn't put the line just said straight back on top.
+            if deck.count > 1 && deck.last == last { deck.swapAt(0, deck.count - 1) }
+        }
+        last = deck.removeLast()
+        decks[key] = deck
+        return last
     }
 
     static func fill(_ line: String, _ e: GameEvent, _ names: [String]) -> String {
@@ -37,124 +68,16 @@ public struct Commentator: Sendable {
         return s
     }
 
-    public static let greetings = [
-        "I'm Gerald. I'm the board. Please be gentle.",
-        "Welcome back. The wall still hasn't forgiven you.",
-        "Sharp end forwards. You'd be surprised.",
-        "I've been stabbed 40,000 times. What's a few more?",
-        "Hydrate. Stretch. Lower your expectations.",
-    ]
+    public static func pool(_ kind: EventKind, _ narrator: Narrator, gentle: Bool) -> [String] {
+        if gentle { return split(Lines.gentle[kind]) }
+        return split(Lines.savage[kind]) + split(Lines.voiced[narrator]?[kind])
+    }
 
-    public static let lines: [EventKind: [String]] = [
-        .win: [
-            "{player} wins! Somebody alert the local newspaper.",
-            "{player} takes it. Humility has left the building.",
-            "Victory for {player}! Everyone else, form an orderly sulk.",
-            "{player} wins. I'd clap, but I'm a dartboard.",
-            "Champion: {player}. Prize: the right to be unbearable.",
-        ],
-        .draw: [
-            "A draw! Nobody's happy. Perfect.",
-            "Dead heat. Settle it with thumb wrestling.",
-            "It's a tie. All that effort, for this.",
-        ],
-        .shanghai: [
-            "SHANGHAI! {player} did the whole set menu!",
-            "Single, double, treble. {player}, you absolute wizard.",
-            "SHANGHAI! Game over. Go home. {player} lives here now.",
-        ],
-        .eliminated: [
-            "{victim} has been deleted. Moment of silence. Done.",
-            "{player} sends {victim} to the shadow realm.",
-            "{victim} is out! Someone fetch them a biscuit.",
-            "Farewell {victim}. You were mostly in the way.",
-        ],
-        .selfHit: [
-            "{player} has attacked {player}. Bold strategy.",
-            "Friendly fire! Very friendly. Very fire.",
-            "{player}, the enemy is the OTHER people.",
-            "Own goal! The call is coming from inside the house.",
-        ],
-        .bust: [
-            "BUST! Maths has claimed another victim.",
-            "{player} went bust. Like a 2008 bank.",
-            "Too much, {player}. Far too much. Dial it back.",
-            "Bust! Those points never happened. We don't speak of them.",
-            "So close, {player}. And yet, so very over.",
-        ],
-        .maximum: [
-            "ONE HUNDRED AND EIGHTYYYY! Is {player} allowed to do that?",
-            "180! Check {player}'s darts for magnets.",
-            "A maximum! {player}, who have you been practising with?",
-        ],
-        .halved: [
-            "Snip snip! {player} is down to {value}.",
-            "{player}'s score has been cut in half. Like a sad sandwich.",
-            "Halved! {player} now owns {value} points and some regret.",
-            "The taxman visits {player}. {value} left.",
-        ],
-        .becameKiller: [
-            "{player} is now a KILLER. Hide your numbers.",
-            "{player} has chosen violence.",
-            "Licence to kill granted to {player}. No refunds.",
-        ],
-        .lifeTaken: [
-            "{player} pinches {value} from {victim}. Rude.",
-            "{victim}, {player} has a message. It is pointy.",
-            "Ouch! {victim} is looking a bit less alive.",
-            "{player} and {victim} are no longer on speaking terms.",
-        ],
-        .closed: [
-            "{player} slams the door on {value}.",
-            "{value} is closed. {player} has the only key.",
-            "Shut! {player} has had quite enough of {value}.",
-        ],
-        .bigTurn: [
-            "{value}! {player} woke up and chose competence.",
-            "A tidy {value}. Suspiciously tidy.",
-            "{value} from {player}. Show-off.",
-            "{player} bags {value}. The board felt that one.",
-        ],
-        .bullseye: [
-            "BULLSEYE! Right in my belly button!",
-            "Bull! {player} can never do that again, so enjoy it.",
-            "Dead centre. I'm ticklish there.",
-            "Bullseye! Act like you meant it, {player}.",
-        ],
-        .awfulTurn: [
-            "{value}. The pub average weeps.",
-            "{value} points. {player} is pacing themselves. Very slowly.",
-            "A majestic {value}. Frame it.",
-            "{player} scores {value}. The darts were trying their best.",
-        ],
-        .threeMisses: [
-            "Three misses! {player} is playing 'Around the Board'.",
-            "The wall is on {player}'s hit list now.",
-            "Nothing. Nada. A clean sheet of shame for {player}.",
-            "{player}, I'm the round thing. Over here.",
-        ],
-        .leadChange: [
-            "{player} overtakes {victim}! Drama!",
-            "New leader: {player}. {victim} is taking it well. (No.)",
-            "{victim} blinked and {player} nicked first place.",
-        ],
-        .treble: [
-            "Treble {value}! Fancy.",
-            "Three times the {value}, three times the smugness.",
-            "Treble! {player} has been reading the manual.",
-            "Skinny bit! Lovely.",
-        ],
-        .miss: [
-            "The wall says hello.",
-            "A bold exploration of the plaster.",
-            "That one's going to need a search party.",
-            "Missed me! Missed me!",
-            "{player}, the board is the colourful one.",
-        ],
-        .opened: [
-            "{player} is finally in! Took your time.",
-            "Door's open, {player}. Wipe your feet.",
-            "Double hit! {player} may now participate.",
-        ],
-    ]
+    public static func pool(_ moment: Moment, _ narrator: Narrator, gentle: Bool) -> [String] {
+        split(gentle ? Lines.gentleMoments[moment] : Lines.moments[narrator]?[moment])
+    }
+
+    private static func split(_ text: String?) -> [String] {
+        (text ?? "").split(separator: "\n").map(String.init)
+    }
 }

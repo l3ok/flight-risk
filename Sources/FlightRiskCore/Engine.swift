@@ -23,7 +23,7 @@ public struct PlayerState: Equatable, Sendable {
 public enum EventKind: String, CaseIterable, Sendable {
     // Highest priority first: the commentator talks about the first one it finds.
     case shanghai, win, draw, eliminated, selfHit, bust, maximum, halved, becameKiller, lifeTaken, closed, bigTurn,
-         bullseye, awfulTurn, threeMisses, leadChange, treble, miss, opened
+         bullseye, missedCheckout, awfulTurn, threeMisses, dud, leadChange, treble, miss, opened
 }
 
 public struct GameEvent: Equatable, Sendable {
@@ -55,6 +55,8 @@ public struct GameState: Equatable, Sendable {
 
     private var turnStart: PlayerState
     private var turnPoints = 0
+    /// Did this turn change anything? Games without running points use it to spot a wasted turn.
+    private var achieved = false
     private var leader: Int?
 
     public var isOver: Bool { !winners.isEmpty }
@@ -140,7 +142,9 @@ public struct GameState: Equatable, Sendable {
 
     private mutating func win(_ who: [Int], _ events: inout [GameEvent]) {
         winners = who
-        events.append(GameEvent(who.count == 1 ? .win : .draw, who[0]))
+        // The winner's line can also have a go at whoever came last.
+        let last = players.indices.filter { !who.contains($0) }.min { standing($0) < standing($1) }
+        events.append(GameEvent(who.count == 1 ? .win : .draw, who[0], victim: who.count == 1 ? last : nil))
     }
 
     // MARK: - Games
@@ -176,11 +180,13 @@ public struct GameState: Equatable, Sendable {
             let before = players[current].marks[d.number, default: 0]
             let total = before + d.multiplier
             players[current].marks[d.number] = min(total, 3)
+            if before < 3 { achieved = true }
             if before < 3 && total >= 3 { events.append(GameEvent(.closed, current, value: d.number)) }
             let surplus = total - max(before, 3)
             let open = players.indices.filter { $0 != current && players[$0].marks[d.number, default: 0] < 3 }
             if surplus > 0 && !open.isEmpty {
                 let points = surplus * d.number
+                achieved = true
                 turnPoints += points
                 players[current].pointsScored += points
                 if config.cutThroat {
@@ -209,6 +215,7 @@ public struct GameState: Equatable, Sendable {
         players[current].progress = progress < 20 ? min(progress + (config.turbo ? d.multiplier : 1), 20) : 21
         players[current].score = players[current].progress
         turnPoints += 1
+        achieved = true
         if players[current].progress == 21 { win([current], &events) }
     }
 
@@ -220,10 +227,12 @@ public struct GameState: Equatable, Sendable {
         if !players[current].isKiller {
             if owner == current {
                 players[current].isKiller = true
+                achieved = true
                 events.append(GameEvent(.becameKiller, current))
             }
             return
         }
+        achieved = true
         players[owner].lives = max(players[owner].lives - strength, 0)
         events.append(GameEvent(owner == current ? .selfHit : .lifeTaken, current, victim: owner, value: strength))
         if players[owner].lives == 0 {
@@ -238,6 +247,7 @@ public struct GameState: Equatable, Sendable {
         let target = shanghaiTarget
         guard d.number == target else { return }
         add(d.score)
+        achieved = true
         if Set(turnDarts.filter { $0.number == target }.map(\.multiplier)).count == 3 {
             events.append(GameEvent(.shanghai, current))
             win([current], &events)
@@ -259,7 +269,15 @@ public struct GameState: Equatable, Sendable {
                 events.append(GameEvent(.awfulTurn, seat, value: turnPoints))
             }
         }
-        if turnDarts.count == 3 && turnDarts.allSatisfy(\.isMiss) { events.append(GameEvent(.threeMisses, seat)) }
+        if turnDarts.count == 3 && turnDarts.allSatisfy(\.isMiss) {
+            events.append(GameEvent(.threeMisses, seat))
+        } else if turnDarts.count == 3 && !achieved && [.cricket, .clock, .killer, .shanghai].contains(config.kind) {
+            events.append(GameEvent(.dud, seat))
+        }
+        if config.kind == .x01 && !bust && turnDarts.count == 3 && turnStart.opened
+            && Checkout.route(turnStart.score, darts: 3, doubleOut: config.doubleOut) != nil {
+            events.append(GameEvent(.missedCheckout, seat, value: turnStart.score))
+        }
 
         lastTurn = TurnSummary(player: seat, darts: turnDarts, points: turnPoints, bust: bust)
         players[seat].turns += 1
@@ -277,20 +295,25 @@ public struct GameState: Equatable, Sendable {
         repeat { current = (current + 1) % players.count } while players[current].isOut
         turnDarts = []
         turnPoints = 0
+        achieved = false
         turnStart = players[current]
+    }
+
+    /// Bigger is better, whatever the game counts.
+    private func standing(_ i: Int) -> Int {
+        let p = players[i]
+        switch config.kind {
+        case .x01: return -p.score
+        case .cricket: return config.cutThroat ? -p.score : p.score
+        case .shanghai, .halveIt, .countUp: return p.score
+        case .clock: return p.progress
+        case .killer: return p.lives
+        }
     }
 
     private func soleLeader() -> Int? {
         guard players.count > 1 else { return nil }
-        let key: (PlayerState) -> Int
-        switch config.kind {
-        case .x01: key = { -$0.score }
-        case .cricket: key = { config.cutThroat ? -$0.score : $0.score }
-        case .shanghai, .halveIt, .countUp: key = { $0.score }
-        case .clock: key = { $0.progress }
-        case .killer: key = { $0.lives }
-        }
-        let values = players.map(key)
+        let values = players.indices.map(standing)
         let best = values.max()!
         let top = values.indices.filter { values[$0] == best }
         return top.count == 1 ? top[0] : nil

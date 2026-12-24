@@ -300,13 +300,28 @@ final class MatchTests: XCTestCase {
 }
 
 final class CommentaryTests: XCTestCase {
-    func testEveryEventHasLinesAndPlaceholdersAreFilled() {
-        for kind in EventKind.allCases {
-            let lines = Commentator.lines[kind] ?? []
-            XCTAssertGreaterThanOrEqual(lines.count, 3, "\(kind)")
-            for line in lines {
-                let s = Commentator.fill(line, GameEvent(kind, 0, victim: 1, value: 7), ["Ann", "Bob"])
-                XCTAssertFalse(s.contains("{"), s)
+    private let frequent: Set<EventKind> = [.miss, .bust, .awfulTurn, .threeMisses, .treble, .closed, .leadChange, .dud]
+
+    func testEveryNarratorHasPlentyToSayAndNeverRepeatsItself() {
+        for narrator in Narrator.allCases {
+            for kind in EventKind.allCases {
+                let savage = Commentator.pool(kind, narrator, gentle: false)
+                XCTAssertGreaterThanOrEqual(savage.count, frequent.contains(kind) ? 20 : 8, "\(narrator) \(kind)")
+                XCTAssertEqual(Set(savage).count, savage.count, "duplicate line in \(narrator) \(kind)")
+                // A win is the only event with a victim that can also happen without one.
+                if kind == .win { XCTAssertGreaterThanOrEqual(savage.filter { !$0.contains("{victim}") }.count, 5) }
+                XCTAssertGreaterThanOrEqual(Commentator.pool(kind, narrator, gentle: true).count, 3, "\(kind)")
+                for line in savage + Commentator.pool(kind, narrator, gentle: true) {
+                    let s = Commentator.fill(line, GameEvent(kind, 0, victim: 1, value: 7), ["Ann", "Bob"])
+                    XCTAssertFalse(s.contains("{"), s)
+                }
+            }
+            for moment in Moment.allCases {
+                var teller = Commentator(seed: 2)
+                for gentle in [false, true] {
+                    XCTAssertGreaterThanOrEqual(Commentator.pool(moment, narrator, gentle: gentle).count, 3)
+                    XCTAssertFalse(teller.line(moment, name: "Ann", narrator: narrator, gentle: gentle).contains("{"))
+                }
             }
         }
     }
@@ -314,7 +329,8 @@ final class CommentaryTests: XCTestCase {
     /// Events must carry whatever their lines ask for.
     func testRealGamesNeverLeaveAPlaceholder() {
         var rng = SeededGenerator(seed: 7)
-        var gerald = Commentator(seed: 1)
+        var teller = Commentator(seed: 1)
+        var seen: Set<EventKind> = []
         for kind in GameKind.allCases {
             for round in 0..<60 {
                 var m = match(kind, max(kind.minPlayers, 1 + round % 4)) {
@@ -327,31 +343,52 @@ final class CommentaryTests: XCTestCase {
                     if let aim = m.state.checkoutHint?.first, Bool.random(using: &rng) { dart = aim }
                     let events = m.record(.dart(dart))
                     for e in events {
-                        for line in Commentator.lines[e.kind]! {
+                        seen.insert(e.kind)
+                        for line in Commentator.pool(e.kind, .pirate, gentle: false)
+                        where e.victim != nil || !line.contains("{victim}") {
                             XCTAssertFalse(Commentator.fill(line, e, ["a", "b", "c", "d"]).contains("{"), "\(e) \(line)")
                         }
                     }
-                    _ = gerald.remark(events, names: ["a", "b", "c", "d"])
+                    let said = teller.remark(events, names: ["a", "b", "c", "d"], narrator: .ghost, gentle: round % 5 == 0)
+                    XCTAssertFalse(said?.contains("{") ?? false, said ?? "")
                     XCTAssertFalse(m.state.players[m.state.current].isOut && !m.state.isOver)
                 }
                 if kind != .clock { XCTAssertTrue(m.state.isOver, "\(kind) never ends \(round) \(m.config) \(m.state.players)") }
             }
         }
+        XCTAssertTrue(seen.isSuperset(of: [.dud, .missedCheckout]))
     }
 
-    func testOnlyAClosedNumberIsCalledBull() {
-        for kind in [EventKind.awfulTurn, .halved, .closed] {
-            for line in Commentator.lines[kind]! where line.contains("{value}") {
-                let s = Commentator.fill(line, GameEvent(kind, 0, value: 25), ["Ann"])
-                XCTAssertEqual(s.contains("25"), kind != .closed, s)
-            }
-        }
+    func testDudMissedCheckoutAndLastPlace() {
+        var c = match(.cricket, 2)
+        XCTAssertTrue(c.play(.single(1), .single(2), .miss).contains { $0.kind == .dud })
+        XCTAssertFalse(c.play(.single(20), .miss, .miss).contains { $0.kind == .dud })
+        var x = match(.x01, 1) { $0.x01Start = 40 }
+        XCTAssertEqual(x.play(.single(1), .single(1), .single(1)).first { $0.kind == .missedCheckout }?.value, 40)
+        var w = match(.countUp, 3) { $0.countUpRounds = 1 }
+        w.play(.single(20)); w.pass(); w.play(.single(1)); w.pass()
+        let e = w.play(.single(5), .miss, .miss)
+        XCTAssertEqual(e.first { $0.kind == .win }?.victim, 1)
     }
 
-    func testNoRepeatUntilThePoolIsUsedUp() {
-        var gerald = Commentator(seed: 3)
-        let pool = Commentator.lines[.bust]!.count
-        let said = (0..<pool).compactMap { _ in gerald.remark([GameEvent(.bust, 0)], names: ["Ann"]) }
-        XCTAssertEqual(Set(said).count, pool)
+    func testNoRepeatUntilThePoolIsUsedUpNorAcrossTheReshuffle() {
+        var teller = Commentator(seed: 3)
+        let pool = Commentator.pool(.bust, .robot, gentle: false).count
+        let said = (0..<pool * 20).compactMap { _ in teller.remark([GameEvent(.bust, 0)], names: ["Ann"], narrator: .robot) }
+        XCTAssertEqual(Set(said.prefix(pool)).count, pool)
+        XCTAssertFalse(zip(said, said.dropFirst()).contains { $0 == $1 })
+    }
+}
+
+/// Players and history must survive updates to the app.
+final class OldSaveTests: XCTestCase {
+    func testSaveFromVersionOneStillLoads() throws {
+        let json = #"""
+        {"history":[{"winners":["9935122F-BB4C-46AE-94C7-B50EF2392C45"],"id":"4F97F844-2E6F-4157-B9BD-A959BF5CB010","kind":"x01","date":819839699.3070036,"averages":[120,0],"players":[{"avatar":"🐸","id":"9935122F-BB4C-46AE-94C7-B50EF2392C45","name":"DB"},{"avatar":"🐝","id":"8E73E5EA-7E6D-468A-94A8-CC3314F9D092","name":"Chud"}]}],"roster":[{"id":"9935122F-BB4C-46AE-94C7-B50EF2392C45","avatar":"🐸","name":"DB"},{"name":"Chud","id":"8E73E5EA-7E6D-468A-94A8-CC3314F9D092","avatar":"🐝"}],"match":{"config":{"x01Start":301,"kind":"x01","killerLives":3,"doubleOut":true,"shanghaiRounds":7,"countUpRounds":8,"cutThroat":false,"casualKiller":true,"doubleIn":false,"turbo":false,"killerNumbers":[]},"date":819839699.306757,"players":[{"avatar":"🐸","id":"9935122F-BB4C-46AE-94C7-B50EF2392C45","name":"DB"},{"id":"8E73E5EA-7E6D-468A-94A8-CC3314F9D092","name":"Chud","avatar":"🐝"}],"id":"3F665E08-EB7F-4E5B-8BE3-973E987F3FA9","entries":[{"dart":{"_0":{"number":20,"multiplier":3}}},{"pass":{}}]}}
+        """#
+        let save = try JSONDecoder().decode(SaveData.self, from: Data(json.utf8))
+        XCTAssertEqual(save.roster.map(\.name), ["DB", "Chud"])
+        XCTAssertEqual(save.history.count, 1)
+        XCTAssertEqual(save.match?.state.players[0].score, 241)
     }
 }
