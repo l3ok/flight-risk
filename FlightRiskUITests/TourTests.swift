@@ -11,6 +11,7 @@ final class TourTests: XCTestCase {
     }
 
     private func shot(_ name: String) {
+        sleep(1)    // let transitions finish
         let a = XCTAttachment(screenshot: app.screenshot())
         a.name = name; a.lifetime = .keepAlways
         add(a)

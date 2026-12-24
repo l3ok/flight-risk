@@ -21,7 +21,7 @@ struct BoardView: View {
                     Text("📌").font(.title2).position(lastTap).offset(x: 6, y: -10).allowsHitTesting(false)
                 }
             }
-            .contentShape(Rectangle())
+            .contentShape(Rectangle())     // the corners count too: they're misses
             .gesture(DragGesture(minimumDistance: 0).onEnded { g in
                 lastTap = g.location
                 throwDart(Board.dart(x: (g.location.x - geo.size.width / 2) / radius,

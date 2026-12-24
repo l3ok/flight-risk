@@ -172,6 +172,7 @@ struct AddPlayerView: View {
                     .textFieldStyle(.roundedBorder)
                     .font(.title3)
                     .focused($typing)
+                    .autocorrectionDisabled()
                     .submitLabel(.done)
                     .onSubmit(save)
                     .accessibilityIdentifier("name")

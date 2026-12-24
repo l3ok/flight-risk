@@ -217,7 +217,7 @@ final class OtherGameTests: XCTestCase {
     func testShanghaiWinsAtOnce() {
         var m = match(.shanghai, 2)
         let e = m.play(.single(1), .double(1), .treble(1))
-        XCTAssertEqual(e.first?.kind, .win)
+        XCTAssertEqual(e.map(\.kind).filter { $0 == .shanghai || $0 == .win }, [.shanghai, .win])
         XCTAssertEqual(m.state.winners, [0])
     }
 
@@ -335,6 +335,15 @@ final class CommentaryTests: XCTestCase {
                     XCTAssertFalse(m.state.players[m.state.current].isOut && !m.state.isOver)
                 }
                 if kind != .clock { XCTAssertTrue(m.state.isOver, "\(kind) never ends \(round) \(m.config) \(m.state.players)") }
+            }
+        }
+    }
+
+    func testOnlyAClosedNumberIsCalledBull() {
+        for kind in [EventKind.awfulTurn, .halved, .closed] {
+            for line in Commentator.lines[kind]! {
+                let s = Commentator.fill(line, GameEvent(kind, 0, value: 25), ["Ann"])
+                XCTAssertEqual(s.contains("25"), kind != .closed, s)
             }
         }
     }

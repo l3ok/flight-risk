@@ -14,6 +14,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var mood = Mood.idle
     /// Bumped on every remark so the mascot can wobble.
     @Published private(set) var quipCount = 0
+    @Published private(set) var undos = 0
 
     @AppStorage("sounds") var soundsOn = true
     @AppStorage("voice") var voiceOn = false
@@ -61,6 +62,8 @@ final class AppModel: ObservableObject {
     // MARK: - Playing
 
     func start(_ config: GameConfig, players: [Player]) {
+        var config = config
+        config.killerNumbers = []       // every Killer game draws new numbers
         save.sync(Match(config: config, players: players))
         persist()
         mood = .happy
@@ -72,9 +75,7 @@ final class AppModel: ObservableObject {
     /// Same game and crew, with the next person throwing first.
     func rematch() {
         guard let m = match else { return }
-        var config = m.config
-        config.killerNumbers = []
-        start(config, players: Array(m.players.dropFirst()) + Array(m.players.prefix(1)))
+        start(m.config, players: Array(m.players.dropFirst()) + Array(m.players.prefix(1)))
     }
 
     /// The only way a dart gets into the game.
@@ -98,13 +99,14 @@ final class AppModel: ObservableObject {
 
         if voiceOn {
             if let remark { audio.say(remark) }
-            else if turnEnded, let t = m.state.lastTurn { audio.say("\(names[thrower]), \(t.points)") }
+            else if turnEnded, m.config.kind != .killer, m.config.kind != .clock, let t = m.state.lastTurn { audio.say("\(names[thrower]), \(t.points)") }
         }
     }
 
     func undo() {
         guard var m = save.match, m.canUndo else { return }
         m.undo()
+        undos += 1
         save.sync(m)
         persist()
         mood = .shocked

@@ -19,7 +19,12 @@ struct PlayView: View {
                         if model.keypad {
                             KeypadView { model.record(.dart($0)) }
                         } else {
-                            BoardView { model.record(.dart($0)) }
+                            VStack(spacing: 2) {
+                                BoardView { model.record(.dart($0)) }
+                                    // A new turn or an undo takes the pin out.
+                                    .id("\(match.state.current)-\(match.state.round)-\(model.undos)")
+                                Text("Missed? Tap outside the board.").font(.caption2).opacity(0.7)
+                            }
                         }
                     }
                     .frame(maxHeight: .infinity)

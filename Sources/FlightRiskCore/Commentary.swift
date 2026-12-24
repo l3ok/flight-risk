@@ -33,7 +33,7 @@ public struct Commentator: Sendable {
     static func fill(_ line: String, _ e: GameEvent, _ names: [String]) -> String {
         var s = line.replacing("{player}", with: names[e.player])
         if let v = e.victim { s = s.replacing("{victim}", with: names[v]) }
-        if let v = e.value { s = s.replacing("{value}", with: v == 25 ? "bull" : String(v)) }
+        if let v = e.value { s = s.replacing("{value}", with: v == 25 && e.kind == .closed ? "bull" : String(v)) }
         return s
     }
 

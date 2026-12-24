@@ -13,12 +13,23 @@ jobs:
         run: swift test
       - name: Generate project
         run: brew install xcodegen && xcodegen generate
+      - name: Simulator
+        run: |
+          xcrun simctl list runtimes
+          RUNTIME=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x.get('isAvailable') and x['identifier'].startswith('com.apple.CoreSimulator.SimRuntime.iOS-18')]; print(r[-1]['identifier'])")
+          TYPE=com.apple.CoreSimulator.SimDeviceType.iPhone-16
+          UDID=$(xcrun simctl create ci-iphone "$TYPE" "$RUNTIME")
+          xcrun simctl boot "$UDID"
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
       - name: Build and tour the app in the simulator
         run: |
           set -o pipefail
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in sorted(d.items()) if '.iOS-18' in k for x in v if x['name'].startswith('iPhone 16')][0])")
-          xcodebuild test -project FlightRisk.xcodeproj -scheme FlightRisk -destination "id=$UDID" \
-            -resultBundlePath "$RUNNER_TEMP/result.xcresult" CODE_SIGNING_ALLOWED=NO | tail -80
+          xcodebuild test -project FlightRisk.xcodeproj -scheme FlightRisk -destination "id=$SIM_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/dd" -resultBundlePath "$RUNNER_TEMP/result.xcresult" CODE_SIGNING_ALLOWED=NO | tail -80
+      - name: Sounds made it into the app
+        run: |
+          APP="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/FlightRisk.app"
+          for f in FlightRisk/Sounds/*.wav; do test -f "$APP/$(basename "$f")" || { echo "missing $f"; exit 1; }; done
       - name: Export screenshots
         if: always()
         run: |

@@ -22,7 +22,7 @@ public struct PlayerState: Equatable, Sendable {
 
 public enum EventKind: String, CaseIterable, Sendable {
     // Highest priority first: the commentator talks about the first one it finds.
-    case win, draw, shanghai, eliminated, selfHit, bust, maximum, halved, becameKiller, lifeTaken, closed, bigTurn,
+    case shanghai, win, draw, eliminated, selfHit, bust, maximum, halved, becameKiller, lifeTaken, closed, bigTurn,
          bullseye, awfulTurn, threeMisses, leadChange, treble, miss, opened
 }
 
