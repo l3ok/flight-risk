@@ -6,6 +6,8 @@ enum Screen { case home, setup, play }
 
 enum Mood { case idle, happy, shocked, sad }
 
+struct Splash: Equatable { let id: Int; let text: String }
+
 @MainActor
 final class AppModel: ObservableObject {
     @Published var screen = Screen.home { didSet { keepAwake() } }
@@ -15,11 +17,20 @@ final class AppModel: ObservableObject {
     /// Bumped on every remark so the mascot can wobble.
     @Published private(set) var quipCount = 0
     @Published private(set) var undos = 0
+    @Published private(set) var splash: Splash?
+    @Published var themeID: String {
+        didSet {
+            UserDefaults.standard.set(themeID, forKey: "theme")
+            say(gerald.line(.greeting, narrator: theme.narrator, gentle: gentle))
+        }
+    }
+    var theme: Theme { Theme.named(themeID) }
 
     @AppStorage("sounds") var soundsOn = true
     @AppStorage("voice") var voiceOn = false
     @AppStorage("haptics") var hapticsOn = true
     @AppStorage("keypad") var keypad = false
+    @AppStorage("gentle") var gentle = false
 
     private var gerald = Commentator(seed: UInt64.random(in: 0 ... .max))
     private let audio = SoundBoard()
@@ -34,7 +45,11 @@ final class AppModel: ObservableObject {
             UserDefaults.standard.removeObject(forKey: "keypad")
         }
         save = SaveData.load(from: file)
-        quip = Commentator.greetings.randomElement()!
+        let id = UserDefaults.standard.string(forKey: "theme") ?? Theme.pub.id
+        themeID = id
+        var teller = Commentator(seed: UInt64.random(in: 0 ... .max))
+        quip = teller.line(.greeting, narrator: Theme.named(id).narrator,
+                           gentle: UserDefaults.standard.bool(forKey: "gentle"))
     }
 
     var match: Match? { save.match }
@@ -67,9 +82,10 @@ final class AppModel: ObservableObject {
         save.sync(Match(config: config, players: players))
         persist()
         mood = .happy
-        say("\(players[0].name), you're up. No pressure. (Lots of pressure.)")
+        splash = nil
+        say(gerald.line(.start, name: players[0].name, narrator: theme.narrator, gentle: gentle))
         screen = .play
-        audio.play("pop", if: soundsOn)
+        audio.play("pop", theme: theme.id, if: soundsOn)
     }
 
     /// Same game and crew, with the next person throwing first.
@@ -88,18 +104,22 @@ final class AppModel: ObservableObject {
         persist()
 
         let turnEnded = m.state.isOver || m.state.turnDarts.isEmpty
-        let remark = gerald.remark(events, names: names)
+        let remark = gerald.remark(events, names: names, narrator: theme.narrator, gentle: gentle)
         if let remark { say(remark) }
         mood = Self.mood(for: events.first?.kind)
 
         var sound = Self.sound(for: events.first?.kind)
         if sound == nil, case .dart(let d) = entry { sound = d.isMiss ? "boing" : "thunk" }
-        if let sound { audio.play(sound, if: soundsOn) }
+        if let sound { audio.play(sound, theme: theme.id, if: soundsOn) }
+        let stamps = theme.stamps
+        if let word = events.compactMap({ stamps[$0.kind] }).first {
+            splash = Splash(id: (splash?.id ?? 0) + 1, text: word)
+        }
         if hapticsOn { audio.buzz(strong: events.contains { [.win, .bust, .maximum, .eliminated, .shanghai].contains($0.kind) }) }
 
         if voiceOn {
-            if let remark { audio.say(remark) }
-            else if turnEnded, m.config.kind != .killer, m.config.kind != .clock, let t = m.state.lastTurn { audio.say("\(names[thrower]), \(t.points)") }
+            if let remark { audio.say(remark, pitch: theme.pitch, rate: theme.rate) }
+            else if turnEnded, m.config.kind != .killer, m.config.kind != .clock, let t = m.state.lastTurn { audio.say("\(names[thrower]), \(t.points)", pitch: theme.pitch, rate: theme.rate) }
         }
     }
 
@@ -110,8 +130,20 @@ final class AppModel: ObservableObject {
         save.sync(m)
         persist()
         mood = .shocked
-        say("Rewinding time. We saw nothing.")
-        audio.play("pop", if: soundsOn)
+        splash = nil
+        say(gerald.line(.undo, narrator: theme.narrator, gentle: gentle))
+        audio.play("pop", theme: theme.id, if: soundsOn)
+    }
+
+    func clearSplash(_ id: Int) {
+        if splash?.id == id { splash = nil }
+    }
+
+    /// Someone is taking their time.
+    func dawdle() {
+        guard let m = save.match, !m.state.isOver, screen == .play else { return }
+        mood = .idle
+        say(gerald.line(.idle, name: m.players[m.state.current].name, narrator: theme.narrator, gentle: gentle))
     }
 
     private func say(_ text: String) {
@@ -123,7 +155,7 @@ final class AppModel: ObservableObject {
         switch kind {
         case .win, .shanghai, .maximum, .bigTurn, .closed, .opened: return .happy
         case .bullseye, .eliminated, .selfHit, .lifeTaken, .becameKiller, .leadChange, .treble: return .shocked
-        case .bust, .halved, .awfulTurn, .threeMisses, .miss: return .sad
+        case .bust, .halved, .awfulTurn, .threeMisses, .miss, .missedCheckout, .dud: return .sad
         case .draw, nil: return .idle
         }
     }
@@ -135,7 +167,8 @@ final class AppModel: ObservableObject {
         case .bullseye: return "ding"
         case .treble, .closed, .opened: return "zap"
         case .bust, .halved, .threeMisses, .selfHit: return "trombone"
-        case .awfulTurn: return "quack"
+        case .awfulTurn, .dud: return "quack"
+        case .missedCheckout: return "trombone"
         case .eliminated, .lifeTaken, .becameKiller: return "doom"
         case .draw, .leadChange, .miss, nil: return nil
         }

@@ -57,6 +57,50 @@ SOUNDS = {
     "pop": tone(500, 0.07, 0.4, to=900, decay=2),
 }
 
+# Theme sound packs. A missing "<theme>_<name>" falls back to the pub's "<name>".
+def chord(freqs, secs, **kw):
+    return mix(*(tone(f, secs, **kw) for f in freqs))
+
+
+def echo(samples, delay=0.12, gain=0.4):
+    d = int(RATE * delay)
+    out = samples + [0.0] * (d * 3)
+    for i in range(d, len(out)):
+        out[i] += out[i - d] * gain
+    return out
+
+
+THEMED = {
+    "neon": {  # lasers and synths
+        "thunk": tone(1600, 0.16, 0.35, "square", to=180, decay=2),
+        "boing": sum((tone(random.choice((90, 140, 900, 300)), 0.04, 0.3, "square", decay=0) for _ in range(9)), []),
+        "fanfare": echo(seq((523, .08), (784, .08), (1046, .08), (1568, .08), (2093, .3), shape="square", vol=.22, decay=1)),
+        "trombone": tone(660, 1.0, 0.3, "saw", to=40, decay=.5, vibrato=0.08),
+        "airhorn": mix(tone(200, .8, .25, "saw", to=1600, decay=0), tone(203, .8, .25, "saw", to=1620, decay=0)) + chord((880, 1108, 1318), .5, vol=.2, shape="square", decay=2),
+        "ding": echo(tone(2400, 0.3, 0.3, decay=4), 0.09, 0.5),
+    },
+    "pirate": {  # timber, water, squeezebox and cannon
+        "thunk": mix(tone(220, 0.09, 0.7, to=110, decay=5), tone(0, 0.02, 0.5, "noise", decay=6)),
+        "boing": mix(tone(0, 0.55, 0.35, "noise", decay=4), tone(500, 0.3, 0.3, to=90, decay=3)),
+        "fanfare": sum((chord((f, f * 1.005, f * 1.5), d, vol=.13, shape="saw", decay=.6) for f, d in
+                        ((392, .14), (523, .14), (523, .14), (659, .14), (587, .14), (494, .14), (523, .5))), []),
+        "trombone": mix(tone(0, 1.0, 0.6, "noise", decay=6), tone(90, 1.0, 0.8, to=30, decay=4)),
+        "airhorn": sum((mix(tone(660, .42, .35, decay=3), tone(1583, .42, .15, decay=5), tone(2410, .42, .08, decay=7)) for _ in range(3)), []),
+        "ding": mix(tone(990, 0.6, 0.35, decay=4), tone(2376, 0.6, 0.12, decay=6)),
+    },
+    "haunted": {  # creaks, organ, bells and thunder
+        "thunk": mix(tone(110, 0.16, 0.8, to=50, decay=5), tone(0, 0.05, 0.25, "noise", decay=6)),
+        "boing": tone(70, 0.6, 0.35, "saw", to=240, decay=.5, vibrato=0.25),
+        "fanfare": sum((chord(c, d, vol=.14, decay=.4) for c, d in
+                        (((220, 440, 523, 659), .3), ((233, 466, 587, 698), .3), ((220, 440, 554, 659, 880), .8))), []),
+        "trombone": echo(mix(tone(131, 1.1, .45, decay=3), tone(312, 1.1, .2, decay=4), tone(525, 1.1, .1, decay=6)), 0.2, 0.3),
+        "airhorn": mix(tone(0, 1.2, 0.5, "noise", decay=3), tone(55, 1.2, 0.6, "saw", to=38, decay=2, vibrato=0.1)),
+        "ding": echo(tone(740, 0.5, 0.35, decay=4, vibrato=0.02), 0.14, 0.45),
+    },
+}
+for theme, sounds in THEMED.items():
+    SOUNDS.update({f"{theme}_{name}": samples for name, samples in sounds.items()})
+
 (ROOT / "Sounds").mkdir(parents=True, exist_ok=True)
 for name, samples in SOUNDS.items():
     with wave.open(str(ROOT / "Sounds" / f"{name}.wav"), "wb") as w:

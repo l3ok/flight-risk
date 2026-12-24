@@ -2,6 +2,7 @@ import FlightRiskCore
 import SwiftUI
 
 struct WinnerView: View {
+    @Environment(\.theme) private var theme
     @EnvironmentObject var model: AppModel
     let match: Match
 
@@ -9,19 +10,19 @@ struct WinnerView: View {
 
     var body: some View {
         ZStack {
-            Theme.ink.opacity(0.93).ignoresSafeArea()
+            theme.ink.opacity(0.9).ignoresSafeArea()
             Confetti().ignoresSafeArea().allowsHitTesting(false)
             VStack(spacing: 14) {
                 Text(match.state.winners.map { match.players[$0].avatar }.joined()).font(.system(size: 72))
                 Text(match.state.winners.count > 1 ? "IT'S A DRAW" : "WINNER!")
-                    .font(.system(size: 46, weight: .black, design: .rounded))
-                    .foregroundStyle(Theme.sun)
+                    .font(theme.title(46))
+                    .foregroundStyle(theme.sun)
                     .rotationEffect(.degrees(-4))
                     .accessibilityIdentifier("winner")
                 Text(names).font(.title.weight(.heavy)).multilineTextAlignment(.center)
-                Gerald(mood: .happy).frame(maxWidth: 140)
+                Host(mood: .happy).frame(maxWidth: 140)
                 SpeechBubble(text: model.quip)
-                Button("Rematch") { model.rematch() }.buttonStyle(BigButtonStyle(fill: Theme.mint))
+                Button("Rematch") { model.rematch() }.buttonStyle(BigButtonStyle(tone: .go))
                 Button("Main menu") { model.screen = .home }.buttonStyle(BigButtonStyle())
                 Button("Oops, undo that last dart") { model.undo() }.font(.footnote.weight(.bold))
             }
@@ -32,6 +33,7 @@ struct WinnerView: View {
 }
 
 private struct Confetti: View {
+    @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -39,8 +41,7 @@ private struct Confetti: View {
             TimelineView(.animation) { timeline in
                 Canvas { ctx, size in
                     let t = timeline.date.timeIntervalSinceReferenceDate
-                    let colours = [Theme.tomato, Theme.mint, Theme.sun, Theme.sky]
-                    for i in 0..<90 {
+                    for i in 0..<60 {
                         // Cheap deterministic scatter: each piece keeps its own lane, speed and spin.
                         let k = Double(i)
                         let speed = 0.12 + (k * 0.37).truncatingRemainder(dividingBy: 0.2)
@@ -49,7 +50,7 @@ private struct Confetti: View {
                         var piece = ctx
                         piece.translateBy(x: x, y: y)
                         piece.rotate(by: .radians(t * 3 + k))
-                        piece.fill(Path(CGRect(x: -5, y: -3, width: 10, height: 6)), with: .color(colours[i % 4]))
+                        piece.draw(Text(theme.confetti[i % theme.confetti.count]).font(.system(size: 24)), at: .zero)
                     }
                 }
             }

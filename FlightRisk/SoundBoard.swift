@@ -10,27 +10,23 @@ final class SoundBoard {
         try? AVAudioSession.sharedInstance().setCategory(.ambient)
     }
 
-    func play(_ name: String, if enabled: Bool) {
+    /// Plays the theme's own version of a sound if it has one.
+    func play(_ name: String, theme: String, if enabled: Bool) {
         guard enabled else { return }
-        if players[name] == nil, let url = Self.url(for: name) {
-            players[name] = try? AVAudioPlayer(contentsOf: url)
+        let key = theme + "_" + name
+        if players[key] == nil, let url = Files.url(key, "wav") ?? Files.url(name, "wav") {
+            players[key] = try? AVAudioPlayer(contentsOf: url)
         }
-        players[name]?.currentTime = 0
-        players[name]?.play()
+        players[key]?.currentTime = 0
+        players[key]?.play()
     }
 
-    /// Xcode puts the sounds in the app itself; Swift Playground may nest them in a resource bundle inside it.
-    private static func url(for name: String) -> URL? {
-        if let url = Bundle.main.url(forResource: name, withExtension: "wav") { return url }
-        let nested = Bundle.main.urls(forResourcesWithExtension: "bundle", subdirectory: nil) ?? []
-        return nested.lazy.compactMap { Bundle(url: $0)?.url(forResource: name, withExtension: "wav") }.first
-    }
-
-    func say(_ text: String) {
+    func say(_ text: String, pitch: Float, rate: Float) {
         voice.stopSpeaking(at: .immediate)
         let u = AVSpeechUtterance(string: text)
         u.voice = AVSpeechSynthesisVoice(language: "en-GB")
-        u.pitchMultiplier = 1.15
+        u.pitchMultiplier = pitch
+        u.rate = rate
         voice.speak(u)
     }
 

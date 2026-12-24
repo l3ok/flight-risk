@@ -2,6 +2,7 @@ import FlightRiskCore
 import SwiftUI
 
 struct SetupView: View {
+    @Environment(\.theme) private var theme
     @EnvironmentObject var model: AppModel
     @State private var config = GameConfig(kind: .x01)
     /// Selected players in throwing order.
@@ -91,14 +92,14 @@ struct SetupView: View {
         Button(ready ? "Game on!" : "Pick at least \(config.kind.minPlayers) player\(config.kind.minPlayers > 1 ? "s" : "")") {
             if model.unfinished != nil { confirmDiscard = true } else { begin() }
         }
-        .buttonStyle(BigButtonStyle(fill: ready ? Theme.mint : .gray))
+        .buttonStyle(BigButtonStyle(tone: ready ? .go : .muted))
         .disabled(!ready)
         .accessibilityIdentifier("start")
         .padding(20)
     }
 
     private func heading(_ text: String) -> some View {
-        Text(text).font(.headline.weight(.heavy)).foregroundStyle(Theme.sun)
+        Text(text).font(theme.title(19)).foregroundStyle(theme.sun)
     }
 
     private var games: some View {
@@ -114,7 +115,7 @@ struct SetupView: View {
                     }
                     .padding(8)
                     .frame(maxWidth: .infinity)
-                    .sticker(config.kind == kind ? Theme.sun : Theme.cream)
+                    .sticker(config.kind == kind ? .primary : .plain, lit: config.kind == kind)
                     .rotationEffect(.degrees(config.kind == kind ? -2 : 0))
                 }
                 .buttonStyle(.plain)
@@ -165,7 +166,8 @@ struct SetupView: View {
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
-                    .sticker(seat == nil ? Theme.cream.opacity(0.6) : Theme.mint)
+                    .sticker(seat == nil ? .plain : .go, lit: seat != nil)
+                    .opacity(seat == nil ? 0.7 : 1)
                 }
                 .buttonStyle(.plain)
                 .contextMenu {
@@ -176,7 +178,7 @@ struct SetupView: View {
                 }
             }
             Button("+ Add player") { adding = true }
-                .buttonStyle(BigButtonStyle(fill: Theme.sky))
+                .buttonStyle(BigButtonStyle(tone: .info))
                 .accessibilityIdentifier("add-player")
             if !model.save.roster.isEmpty {
                 Text("Press and hold a player to remove them.").font(.caption2).opacity(0.7)
@@ -186,6 +188,7 @@ struct SetupView: View {
 }
 
 struct AddPlayerView: View {
+    @Environment(\.theme) private var theme
     let add: (String, String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
@@ -213,7 +216,7 @@ struct AddPlayerView: View {
                             Button(a) { avatar = a }
                                 .font(.largeTitle)
                                 .padding(4)
-                                .background(Circle().fill(a == avatar ? Theme.sun : .clear))
+                                .background(Circle().fill(a == avatar ? theme.sun : .clear))
                         }
                     }
                     Button("Add them", action: save)

@@ -2,6 +2,7 @@ import FlightRiskCore
 import SwiftUI
 
 struct HomeView: View {
+    @Environment(\.theme) private var theme
     @EnvironmentObject var model: AppModel
     @State private var showSettings = false
     @State private var showStats = false
@@ -11,10 +12,11 @@ struct HomeView: View {
             HStack(spacing: 48) {
                 VStack(spacing: 24) {
                     title
-                    Gerald(mood: .happy).frame(maxWidth: 320)
+                    Host(mood: .happy).frame(maxWidth: 260)
                 }
                 VStack(spacing: 18) {
                     SpeechBubble(text: model.quip)
+                    ThemePicker()
                     buttons
                 }
                 .frame(maxWidth: 420)
@@ -24,9 +26,10 @@ struct HomeView: View {
             VStack(spacing: 18) {
                 Spacer()
                 title
-                Gerald(mood: .happy).frame(maxWidth: 210)
+                Host(mood: .happy).frame(maxWidth: 170)
                 SpeechBubble(text: model.quip)
                 Spacer()
+                ThemePicker()
                 buttons
             }
             .frame(maxWidth: 560)
@@ -38,26 +41,62 @@ struct HomeView: View {
 
     private var title: some View {
         Text("FLIGHT\nRISK")
-            .font(.system(size: 64, weight: .black, design: .rounded))
+            .font(theme.title(62))
             .multilineTextAlignment(.center)
             .lineSpacing(-8)
-            .foregroundStyle(Theme.sun)
-            .shadow(color: Theme.tomato, radius: 0, x: 5, y: 5)
+            .foregroundStyle(theme.sun)
+            .shadow(color: theme.tomato, radius: 0, x: 5, y: 5)
             .rotationEffect(.degrees(-4))
     }
 
     @ViewBuilder private var buttons: some View {
         if let m = model.unfinished {
             Button("Resume \(m.config.kind.title)") { model.screen = .play }
-                .buttonStyle(BigButtonStyle(fill: Theme.mint))
+                .buttonStyle(BigButtonStyle(tone: .go))
         }
         Button("New game") { model.screen = .setup }
             .buttonStyle(BigButtonStyle())
         HStack(spacing: 14) {
             Button("Hall of fame") { showStats = true }
-                .buttonStyle(BigButtonStyle(fill: Theme.sky))
+                .buttonStyle(BigButtonStyle(tone: .info))
             Button("Settings") { showSettings = true }
-                .buttonStyle(BigButtonStyle(fill: Theme.cream))
+                .buttonStyle(BigButtonStyle(tone: .plain))
+        }
+    }
+}
+
+/// Four worlds, one tap apart.
+struct ThemePicker: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(Theme.all) { t in
+                Button {
+                    model.themeID = t.id
+                } label: {
+                    VStack(spacing: 2) {
+                        thumbnail(t)
+                        Text(t.name).font(.caption2.weight(.heavy)).lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                    .padding(6)
+                    .frame(maxWidth: .infinity)
+                    .background(t.plum, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(model.themeID == t.id ? t.sun : t.ink,
+                                                                       lineWidth: model.themeID == t.id ? 4 : 2))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(t.cream)
+                .accessibilityIdentifier("theme-\(t.id)")
+            }
+        }
+    }
+
+    @ViewBuilder private func thumbnail(_ t: Theme) -> some View {
+        if let art = Files.image("\(t.id)_idle", "png") {
+            Image(uiImage: art).resizable().aspectRatio(1, contentMode: .fit).frame(maxHeight: 54)
+        } else {
+            Text(t.pin).font(.title)
         }
     }
 }
@@ -69,9 +108,19 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Theme") {
+                    Picker("Theme", selection: $model.themeID) {
+                        ForEach(Theme.all) { Text("\($0.name), with \($0.host)").tag($0.id) }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                }
+                Section("Banter") {
+                    Toggle("Go easy on us", isOn: model.$gentle)
+                }
                 Section("Noise") {
                     Toggle("Sound effects", isOn: model.$soundsOn)
-                    Toggle("Gerald talks out loud", isOn: model.$voiceOn)
+                    Toggle("Read the heckling out loud", isOn: model.$voiceOn)
                     Toggle("Buzzes", isOn: model.$hapticsOn)
                 }
                 Section {

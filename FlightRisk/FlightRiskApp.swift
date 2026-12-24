@@ -10,7 +10,6 @@ struct FlightRiskApp: App {
             RootView()
                 .environmentObject(model)
                 .preferredColorScheme(.dark)
-                .tint(Theme.sun)
                 .onChange(of: phase) { if $0 == .active { model.keepAwake() } }
         }
     }
@@ -21,14 +20,16 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            Theme.background.ignoresSafeArea()
+            Backdrop(dim: model.screen == .home ? 0.1 : model.screen == .play ? 0.4 : 0.6)
             switch model.screen {
             case .home: HomeView()
             case .setup: SetupView()
             case .play: PlayView()
             }
         }
-        .foregroundStyle(Theme.cream)
-        .fontDesign(.rounded)
+        .foregroundStyle(model.theme.cream)
+        .fontDesign(model.theme.design)
+        .tint(model.theme.sun)
+        .environment(\.theme, model.theme)
     }
 }

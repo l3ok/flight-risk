@@ -2,7 +2,9 @@ import FlightRiskCore
 import SwiftUI
 
 struct PlayView: View {
+    @Environment(\.theme) private var theme
     @EnvironmentObject var model: AppModel
+    @State private var showSettings = false
 
     var body: some View {
         if let match = model.match {
@@ -39,14 +41,30 @@ struct PlayView: View {
                     .padding(.bottom, 8)
                 }
 
+                if let splash = model.splash {
+                    Stamp(text: splash.text)
+                        .id(splash.id)
+                        .allowsHitTesting(false)
+                        .task(id: splash.id) {
+                            try? await Task.sleep(nanoseconds: 1_300_000_000)
+                            model.clearSplash(splash.id)
+                        }
+                }
+
                 if match.state.isOver { WinnerView(match: match) }
+            }
+            .sheet(isPresented: $showSettings) { SettingsView() }
+            // Nobody has thrown for a while: heckle.
+            .task(id: match.entries.count) {
+                try? await Task.sleep(nanoseconds: 45_000_000_000)
+                if !Task.isCancelled { model.dawdle() }
             }
         }
     }
 
     private var banter: some View {
         HStack(alignment: .center, spacing: 10) {
-            Gerald(mood: model.mood, beat: model.quipCount).frame(width: 62, height: 62)
+            Host(mood: model.mood, beat: model.quipCount).frame(width: 84, height: 84)
             SpeechBubble(text: model.quip)
         }
     }
@@ -72,9 +90,10 @@ struct PlayView: View {
         HStack {
             Button("‹ Menu") { model.screen = .home }.font(.headline)
             Spacer()
-            Text("\(match.config.kind.emoji) \(match.config.kind.title)").font(.headline.weight(.heavy))
+            Text("\(match.config.kind.emoji) \(match.config.kind.title)").font(theme.title(18)).lineLimit(1).minimumScaleFactor(0.6)
             Spacer()
-            Text(roundText(match.state)).font(.subheadline.weight(.bold)).frame(minWidth: 62, alignment: .trailing)
+            Text(roundText(match.state)).font(.subheadline.weight(.bold))
+            Button("⚙️") { showSettings = true }.accessibilityIdentifier("game-settings")
         }
     }
 
@@ -94,13 +113,13 @@ struct PlayView: View {
                         .font(.headline.weight(.black))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 7)
-                        .sticker(i < darts.count ? Theme.sun : Theme.cream.opacity(0.5))
-                        .opacity(fresh && i < darts.count ? 0.55 : 1)
+                        .sticker(i < darts.count ? .primary : .plain)
+                        .opacity(i >= darts.count ? 0.55 : fresh ? 0.6 : 1)
                 }
             }
             Text(hint(match))
                 .font(.footnote.weight(.bold))
-                .foregroundStyle(Theme.mint)
+                .foregroundStyle(theme.mint)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .padding(.top, 4)
@@ -129,20 +148,21 @@ struct PlayView: View {
     private func controls(_ match: Match) -> some View {
         HStack(spacing: 12) {
             Button("↩︎ Undo") { model.undo() }
-                .buttonStyle(BigButtonStyle(fill: Theme.tomato))
+                .buttonStyle(BigButtonStyle(tone: .danger))
                 .disabled(!match.canUndo)
                 .accessibilityIdentifier("undo")
             Button(model.keypad ? "🎯 Board" : "🔢 Keypad") { model.keypad.toggle() }
-                .buttonStyle(BigButtonStyle(fill: Theme.cream))
+                .buttonStyle(BigButtonStyle(tone: .plain))
                 .accessibilityIdentifier("toggle-input")
             Button("Next ›") { model.record(.pass) }
-                .buttonStyle(BigButtonStyle(fill: Theme.sky))
+                .buttonStyle(BigButtonStyle(tone: .info))
                 .accessibilityIdentifier("next")
         }
     }
 }
 
 struct Scoreboard: View {
+    @Environment(\.theme) private var theme
     let match: Match
     /// In the landscape column the cards form a grid instead of a sideways strip.
     var wide = false
@@ -186,7 +206,7 @@ struct Scoreboard: View {
         .padding(8)
         .frame(width: wide ? nil : match.players.count <= 2 ? (active ? 190 : 140) : (active ? 150 : 110), height: wide ? 160 : 108)
         .frame(maxWidth: wide ? .infinity : nil)
-        .sticker(s.isOut ? .gray : active ? Theme.sun : Theme.cream)
+        .sticker(s.isOut ? .muted : active ? .primary : .plain, lit: active)
         .opacity(s.isOut ? 0.6 : 1)
     }
 
@@ -211,39 +231,51 @@ struct Scoreboard: View {
         }
     }
 
-    /// Cricket needs the marks side by side, so it gets a table.
+    /// In the wide table the avatar sits above the name.
+    private func label(_ i: Int) -> String {
+        let p = match.players[i]
+        return p.avatar + (wide ? "\n" : " ") + p.name
+    }
+
+    /// Cricket needs the marks side by side, so it gets a table, a big one in the landscape column.
     private var cricket: some View {
         let symbols = ["·", "╱", "✕", "Ⓧ"]
-        return Grid(horizontalSpacing: 4, verticalSpacing: 2) {
+        let mark: CGFloat = wide ? 30 : 24
+        let markSize: CGFloat = wide ? 27 : 17
+        let points: CGFloat = wide ? 34 : 20
+        let row: CGFloat = wide ? 14 : 1
+        return Grid(horizontalSpacing: wide ? 3 : 4, verticalSpacing: wide ? 6 : 2) {
             GridRow {
                 Text("")
                 ForEach(GameState.cricketNumbers, id: \.self) { n in
-                    Text(n == 25 ? "B" : String(n)).font(.caption.weight(.black))
+                    Text(n == 25 ? "B" : String(n)).font(.system(size: wide ? 18 : 12, weight: .black))
                 }
-                Text("PTS").font(.caption.weight(.black))
+                Text("PTS").font(.system(size: wide ? 16 : 12, weight: .black))
             }
             ForEach(match.players.indices, id: \.self) { i in
                 let active = i == match.state.current && !match.state.isOver
                 GridRow {
-                    Text("\(match.players[i].avatar) \(match.players[i].name)")
-                        .font(.caption.weight(.heavy))
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(label(i))
+                        .font(.system(size: wide ? 18 : 12, weight: .heavy))
+                        .lineLimit(wide ? 2 : 1)
+                        .minimumScaleFactor(0.5)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
                     ForEach(GameState.cricketNumbers, id: \.self) { n in
                         Text(symbols[match.state.players[i].marks[n, default: 0]])
-                            .font(.system(size: 17, weight: .black))
-                            .frame(width: 24)
+                            .font(.system(size: markSize, weight: .black))
+                            .frame(width: mark)
                     }
                     Text(String(match.state.players[i].score))
-                        .font(.title3.weight(.black))
+                        .font(.system(size: points, weight: .black, design: .rounded))
                         .monospacedDigit()
                         .lineLimit(1)
                         .fixedSize()
-                        .frame(minWidth: 36)
+                        .frame(minWidth: wide ? 50 : 36)
                         .accessibilityIdentifier("score-\(i)")
                 }
-                .padding(.vertical, 1)
-                .background(active ? Theme.sun : .clear)
+                .padding(.vertical, row)
+                .background(active ? theme.sun.opacity(0.45) : Color.clear)
             }
         }
         .padding(8)

@@ -2,6 +2,9 @@
 
 A darts scorer for iPhone and iPad (side-by-side layout in landscape) with a heckling dartboard called Gerald.
 
+**Themes:** Gerald's Pub, Neon Nebula (cyberpunk space), Scurvy Cove (pirates) and Gravely Manor (haunted). Each has
+its own narrator, scenery, board, cards, sounds and voice. Banter is savage by default; "Go easy on us" softens it.
+
 **Games:** X01 (301/501/701, double in/out, checkout hints), Cricket (and cut-throat), Around the Clock (and turbo),
 Killer, Shanghai, Halve-It, Count-Up. One to eight players (Killer needs two).
 
@@ -28,6 +31,7 @@ With a free Apple ID the app stops opening after 7 days; run it again from Xcode
 - `Sources/FlightRiskCore`: rules, board geometry, commentary, saving. `swift test` runs on macOS or Linux.
 - `FlightRisk/`: the SwiftUI app.
 - `scripts/make_assets.py`: regenerates the sounds and icon (needs Pillow).
+- `scripts/make_art.js`: redraws the scenery and narrators (needs Node, Chrome and Pillow).
 
 ## Licence
 
