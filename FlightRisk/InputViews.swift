@@ -28,6 +28,7 @@ struct BoardView: View {
                                      y: (g.location.y - geo.size.height / 2) / radius))
             })
         }
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Dartboard. Tap where the dart landed, or switch to the keypad.")
         .accessibilityIdentifier("board")
     }

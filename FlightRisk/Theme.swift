@@ -34,6 +34,8 @@ struct BigButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.title3.weight(.heavy))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity)
             .sticker(fill)

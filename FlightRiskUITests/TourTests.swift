@@ -43,7 +43,7 @@ final class TourTests: XCTestCase {
         tap("start")
         shot("04-board")
         // A tap in the middle of the board is a bullseye.
-        app.otherElements["board"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        app.descendants(matching: .any)["board"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         shot("05-after-bull")
         tap("undo")
         tap("toggle-input")
