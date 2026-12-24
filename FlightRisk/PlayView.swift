@@ -8,22 +8,23 @@ struct PlayView: View {
         if let match = model.match {
             ZStack {
                 Adaptive {
-                    VStack(spacing: 8) {
-                        header(match)
-                        HStack(spacing: 20) {
+                    // The board gets everything beside a narrow column, including the full height.
+                    GeometryReader { geo in
+                        HStack(spacing: 12) {
                             VStack(spacing: 10) {
+                                header(match)
                                 // Scrolls if there are more players than will fit.
                                 ScrollView { Scoreboard(match: match, wide: true).padding(.trailing, 6) }
                                 banter
                                 turnStrip(match)
                                 controls(match)
                             }
-                            .frame(maxWidth: 480)
+                            .frame(width: min(max(geo.size.width * 0.33, 320), 420))
                             input(match)
                         }
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 12)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
                 } tall: {
                     VStack(spacing: 8) {
                         header(match)
@@ -236,6 +237,8 @@ struct Scoreboard: View {
                     Text(String(match.state.players[i].score))
                         .font(.title3.weight(.black))
                         .monospacedDigit()
+                        .lineLimit(1)
+                        .fixedSize()
                         .frame(minWidth: 36)
                         .accessibilityIdentifier("score-\(i)")
                 }

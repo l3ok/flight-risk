@@ -7,7 +7,7 @@ struct BoardView: View {
     @State private var lastTap: CGPoint?
 
     /// Space outside the double ring for the numbers, as a multiple of the board radius.
-    private static let margin = 1.17
+    private static let margin = 1.14
 
     var body: some View {
         GeometryReader { geo in
@@ -52,8 +52,8 @@ struct BoardView: View {
                 ctx.stroke(p, with: .color(.gray.opacity(0.6)), lineWidth: 0.6)
                 if ring.outer == Board.doubleOuter {
                     let a = Double(i) * .pi / 10
-                    ctx.draw(Text(String(n)).font(.system(size: r * 0.11, weight: .heavy, design: .rounded)).foregroundColor(Theme.cream),
-                             at: CGPoint(x: c.x + sin(a) * r * 1.085, y: c.y - cos(a) * r * 1.085))
+                    ctx.draw(Text(String(n)).font(.system(size: r * 0.1, weight: .heavy, design: .rounded)).foregroundColor(Theme.cream),
+                             at: CGPoint(x: c.x + sin(a) * r * 1.07, y: c.y - cos(a) * r * 1.07))
                 }
             }
         }
