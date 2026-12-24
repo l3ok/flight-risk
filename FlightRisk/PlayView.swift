@@ -16,7 +16,10 @@ struct PlayView: View {
                             VStack(spacing: 10) {
                                 header(match)
                                 // Scrolls if there are more players than will fit.
-                                ScrollView { Scoreboard(match: match, wide: true).padding(.trailing, 6) }
+                                ScrollViewReader { scroll in
+                                    ScrollView { Scoreboard(match: match, wide: true).padding(.trailing, 6) }
+                                        .onChange(of: match.state.current) { i in withAnimation { scroll.scrollTo(i) } }
+                                }
                                 banter
                                 turnStrip(match)
                                 controls(match)
@@ -41,6 +44,8 @@ struct PlayView: View {
                     .padding(.bottom, 8)
                 }
 
+                if match.state.isOver { WinnerView(match: match) }
+
                 if let splash = model.splash {
                     Stamp(text: splash.text)
                         .id(splash.id)
@@ -50,8 +55,6 @@ struct PlayView: View {
                             model.clearSplash(splash.id)
                         }
                 }
-
-                if match.state.isOver { WinnerView(match: match) }
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
             // Nobody has thrown for a while: heckle.
@@ -118,10 +121,13 @@ struct PlayView: View {
                 }
             }
             Text(hint(match))
-                .font(.footnote.weight(.bold))
-                .foregroundStyle(theme.mint)
+                .font(.callout.weight(.bold))
+                .foregroundStyle(theme.cream)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 3)
+                .background(theme.ink.opacity(0.85), in: Capsule())
                 .padding(.top, 4)
                 .accessibilityIdentifier("hint")
         }
@@ -169,10 +175,10 @@ struct Scoreboard: View {
 
     var body: some View {
         if match.config.kind == .cricket {
-            cricket
+            if wide { wideCricket } else { cricket }
         } else if wide {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-                ForEach(match.players.indices, id: \.self) { card($0) }
+                ForEach(match.players.indices, id: \.self) { card($0).id($0) }
             }
             .padding(.vertical, 4)
         } else {
@@ -231,51 +237,81 @@ struct Scoreboard: View {
         }
     }
 
-    /// In the wide table the avatar sits above the name.
-    private func label(_ i: Int) -> String {
-        let p = match.players[i]
-        return p.avatar + (wide ? "\n" : " ") + p.name
+    private let symbols = ["·", "╱", "✕", "Ⓧ"]
+
+    /// The landscape column is narrow, so each player gets two lines: name and points, then the marks.
+    private var wideCricket: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 0) {
+                ForEach(GameState.cricketNumbers, id: \.self) { n in
+                    Text(n == 25 ? "B" : String(n)).font(.system(size: 18, weight: .black)).frame(maxWidth: .infinity)
+                }
+            }
+            ForEach(match.players.indices, id: \.self) { i in
+                let active = i == match.state.current && !match.state.isOver
+                VStack(spacing: 2) {
+                    HStack {
+                        Text(match.players[i].avatar + " " + match.players[i].name)
+                            .font(.system(size: 24, weight: .heavy))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                        Spacer()
+                        Text(String(match.state.players[i].score))
+                            .font(.system(size: 40, weight: .black, design: .rounded))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .fixedSize()
+                            .accessibilityIdentifier("score-\(i)")
+                    }
+                    HStack(spacing: 0) {
+                        ForEach(GameState.cricketNumbers, id: \.self) { n in
+                            Text(symbols[match.state.players[i].marks[n, default: 0]])
+                                .font(.system(size: 30, weight: .black))
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+                .padding(6)
+                .background(active ? theme.sun.opacity(theme.style == .neon ? 0.22 : 0.45) : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+                .id(i)
+            }
+        }
+        .padding(8)
+        .sticker()
     }
 
-    /// Cricket needs the marks side by side, so it gets a table, a big one in the landscape column.
+    /// Cricket needs the marks side by side, so it gets a table.
     private var cricket: some View {
-        let symbols = ["·", "╱", "✕", "Ⓧ"]
-        let mark: CGFloat = wide ? 30 : 24
-        let markSize: CGFloat = wide ? 27 : 17
-        let points: CGFloat = wide ? 34 : 20
-        let row: CGFloat = wide ? 14 : 1
-        return Grid(horizontalSpacing: wide ? 3 : 4, verticalSpacing: wide ? 6 : 2) {
+        Grid(horizontalSpacing: 4, verticalSpacing: 2) {
             GridRow {
                 Text("")
                 ForEach(GameState.cricketNumbers, id: \.self) { n in
-                    Text(n == 25 ? "B" : String(n)).font(.system(size: wide ? 18 : 12, weight: .black))
+                    Text(n == 25 ? "B" : String(n)).font(.caption.weight(.black))
                 }
-                Text("PTS").font(.system(size: wide ? 16 : 12, weight: .black))
+                Text("PTS").font(.caption.weight(.black))
             }
             ForEach(match.players.indices, id: \.self) { i in
                 let active = i == match.state.current && !match.state.isOver
                 GridRow {
-                    Text(label(i))
-                        .font(.system(size: wide ? 18 : 12, weight: .heavy))
-                        .lineLimit(wide ? 2 : 1)
-                        .minimumScaleFactor(0.5)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
+                    Text(match.players[i].avatar + " " + match.players[i].name)
+                        .font(.caption.weight(.heavy))
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(GameState.cricketNumbers, id: \.self) { n in
                         Text(symbols[match.state.players[i].marks[n, default: 0]])
-                            .font(.system(size: markSize, weight: .black))
-                            .frame(width: mark)
+                            .font(.system(size: 17, weight: .black))
+                            .frame(width: 24)
                     }
                     Text(String(match.state.players[i].score))
-                        .font(.system(size: points, weight: .black, design: .rounded))
+                        .font(.title3.weight(.black))
                         .monospacedDigit()
                         .lineLimit(1)
                         .fixedSize()
-                        .frame(minWidth: wide ? 50 : 36)
+                        .frame(minWidth: 36)
                         .accessibilityIdentifier("score-\(i)")
                 }
-                .padding(.vertical, row)
-                .background(active ? theme.sun.opacity(0.45) : Color.clear)
+                .padding(.vertical, 1)
+                .background(active ? theme.sun.opacity(theme.style == .neon ? 0.22 : 0.45) : Color.clear)
             }
         }
         .padding(8)

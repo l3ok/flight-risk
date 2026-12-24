@@ -365,10 +365,27 @@ final class CommentaryTests: XCTestCase {
         XCTAssertFalse(c.play(.single(20), .miss, .miss).contains { $0.kind == .dud })
         var x = match(.x01, 1) { $0.x01Start = 40 }
         XCTAssertEqual(x.play(.single(1), .single(1), .single(1)).first { $0.kind == .missedCheckout }?.value, 40)
+        var far = match(.x01, 1) { $0.x01Start = 170 }
+        XCTAssertFalse(far.play(.treble(20), .single(20), .single(20)).contains { $0.kind == .missedCheckout })
+        var over = match(.x01, 1) { $0.x01Start = 40 }
+        let bust = over.play(.treble(20))
+        XCTAssertTrue(bust.contains { $0.kind == .bust })
+        XCTAssertFalse(bust.contains { $0.kind == .missedCheckout })
         var w = match(.countUp, 3) { $0.countUpRounds = 1 }
         w.play(.single(20)); w.pass(); w.play(.single(1)); w.pass()
         let e = w.play(.single(5), .miss, .miss)
         XCTAssertEqual(e.first { $0.kind == .win }?.victim, 1)
+    }
+
+    func testOnlyAClosedNumberIsCalledBull() {
+        for narrator in Narrator.allCases {
+            for kind in [EventKind.awfulTurn, .halved, .closed] {
+                for line in Commentator.pool(kind, narrator, gentle: false) where line.contains("{value}") {
+                    let s = Commentator.fill(line, GameEvent(kind, 0, value: 25), ["Ann"])
+                    XCTAssertEqual(s.contains("25"), kind != .closed, s)
+                }
+            }
+        }
     }
 
     func testNoRepeatUntilThePoolIsUsedUpNorAcrossTheReshuffle() {

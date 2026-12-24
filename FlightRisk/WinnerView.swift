@@ -38,7 +38,7 @@ private struct Confetti: View {
 
     var body: some View {
         if !reduceMotion {
-            TimelineView(.animation) { timeline in
+            TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
                 Canvas { ctx, size in
                     let t = timeline.date.timeIntervalSinceReferenceDate
                     for i in 0..<60 {

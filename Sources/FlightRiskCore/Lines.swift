@@ -536,7 +536,7 @@ enum Lines {
                 Treble {value}! Ye scurvy cheat.
                 A fine shot, treble {value}. Who did ye rob for it?
                 Treble {value}! Break out the grog.
-                Treble {value}. Even a blind gunner hits a mast.
+                Treble {value}. Even a drunk gunner hits a mast.
                 Treble {value}, by Neptune's soggy beard.
                 """,
             .closed: """

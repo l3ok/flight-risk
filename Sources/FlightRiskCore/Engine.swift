@@ -57,6 +57,8 @@ public struct GameState: Equatable, Sendable {
     private var turnPoints = 0
     /// Did this turn change anything? Games without running points use it to spot a wasted turn.
     private var achieved = false
+    /// The score they threw at with a one-dart finish on, if any this turn.
+    private var chance: Int?
     private var leader: Int?
 
     public var isOver: Bool { !winners.isEmpty }
@@ -151,6 +153,7 @@ public struct GameState: Equatable, Sendable {
 
     private mutating func x01(_ d: Dart, _ events: inout [GameEvent]) -> Bool {
         var p = players[current]
+        if chance == nil && p.opened && Checkout.route(p.score, darts: 1, doubleOut: config.doubleOut) != nil { chance = p.score }
         if !p.opened {
             guard d.isDouble else { return false }
             p.opened = true
@@ -274,10 +277,7 @@ public struct GameState: Equatable, Sendable {
         } else if turnDarts.count == 3 && !achieved && [.cricket, .clock, .killer, .shanghai].contains(config.kind) {
             events.append(GameEvent(.dud, seat))
         }
-        if config.kind == .x01 && !bust && turnDarts.count == 3 && turnStart.opened
-            && Checkout.route(turnStart.score, darts: 3, doubleOut: config.doubleOut) != nil {
-            events.append(GameEvent(.missedCheckout, seat, value: turnStart.score))
-        }
+        if !bust, let chance { events.append(GameEvent(.missedCheckout, seat, value: chance)) }
 
         lastTurn = TurnSummary(player: seat, darts: turnDarts, points: turnPoints, bust: bust)
         players[seat].turns += 1
@@ -296,6 +296,7 @@ public struct GameState: Equatable, Sendable {
         turnDarts = []
         turnPoints = 0
         achieved = false
+        chance = nil
         turnStart = players[current]
     }
 
