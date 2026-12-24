@@ -45,13 +45,12 @@ shutil.rmtree(DIST, ignore_errors=True)
 
 for source in sorted((ROOT / "Sources" / "FlightRiskCore").glob("*.swift")) + sorted((ROOT / "FlightRisk").glob("*.swift")):
     text = source.read_text().replace("import FlightRiskCore\n", "")
-    text = text.replace("Bundle.main.url", "Bundle.module.url")   # resources live in the module's bundle here
     assert not (OUT / source.name).exists(), f"two files called {source.name}"
     (OUT / source.name).write_text(text)
 
 for wav in (ROOT / "FlightRisk" / "Sounds").glob("*.wav"):
     shutil.copy(wav, OUT / "Resources")
-shutil.copytree(ROOT / "FlightRisk" / "Assets.xcassets", OUT / "Resources" / "Assets.xcassets")
+shutil.copytree(ROOT / "FlightRisk" / "Assets.xcassets", OUT / "Assets.xcassets")
 
 with zipfile.ZipFile(DIST / "FlightRisk.swiftpm.zip", "w", zipfile.ZIP_DEFLATED) as z:
     for f in sorted(OUT.rglob("*")):

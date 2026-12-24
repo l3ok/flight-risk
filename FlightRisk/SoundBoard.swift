@@ -12,11 +12,18 @@ final class SoundBoard {
 
     func play(_ name: String, if enabled: Bool) {
         guard enabled else { return }
-        if players[name] == nil, let url = Bundle.main.url(forResource: name, withExtension: "wav") {
+        if players[name] == nil, let url = Self.url(for: name) {
             players[name] = try? AVAudioPlayer(contentsOf: url)
         }
         players[name]?.currentTime = 0
         players[name]?.play()
+    }
+
+    /// Xcode puts the sounds in the app itself; Swift Playground may nest them in a resource bundle inside it.
+    private static func url(for name: String) -> URL? {
+        if let url = Bundle.main.url(forResource: name, withExtension: "wav") { return url }
+        let nested = Bundle.main.urls(forResourcesWithExtension: "bundle", subdirectory: nil) ?? []
+        return nested.lazy.compactMap { Bundle(url: $0)?.url(forResource: name, withExtension: "wav") }.first
     }
 
     func say(_ text: String) {
