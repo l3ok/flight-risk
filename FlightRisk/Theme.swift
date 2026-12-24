@@ -11,6 +11,21 @@ enum Theme {
     static let background = LinearGradient(colors: [plum, ink], startPoint: .top, endPoint: .bottom)
 }
 
+/// Runs side by side when there's a wide screen to use (iPad in landscape), stacked otherwise.
+struct Adaptive<Wide: View, Tall: View>: View {
+    @ViewBuilder var wide: () -> Wide
+    @ViewBuilder var tall: () -> Tall
+
+    var body: some View {
+        GeometryReader { geo in
+            Group {
+                if geo.size.width > geo.size.height && geo.size.width >= 700 { wide() } else { tall() }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+    }
+}
+
 /// A chunky sticker with a hard drop shadow.
 struct Sticker: ViewModifier {
     var fill: Color

@@ -25,6 +25,7 @@ struct WinnerView: View {
                 Button("Main menu") { model.screen = .home }.buttonStyle(BigButtonStyle())
                 Button("Oops, undo that last dart") { model.undo() }.font(.footnote.weight(.bold))
             }
+            .frame(maxWidth: 480)
             .padding(30)
         }
     }

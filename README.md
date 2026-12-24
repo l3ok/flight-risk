@@ -1,6 +1,6 @@
 # Flight Risk
 
-A darts scorer for iPhone with a heckling dartboard called Gerald.
+A darts scorer for iPhone and iPad (side-by-side layout in landscape) with a heckling dartboard called Gerald.
 
 **Games:** X01 (301/501/701, double in/out, checkout hints), Cricket (and cut-throat), Around the Clock (and turbo),
 Killer, Shanghai, Halve-It, Count-Up. One to eight players (Killer needs two).
@@ -8,7 +8,7 @@ Killer, Shanghai, Halve-It, Count-Up. One to eight players (Killer needs two).
 Tap the board (or use the keypad) where each dart landed. "Next" ends a turn early. Undo goes back as far as you like.
 Games are saved after every dart. Sounds, spoken commentary and buzzes can each be switched off.
 
-## Run it on your iPhone (needs a Mac with Xcode)
+## Run it on your iPhone or iPad (needs a Mac with Xcode)
 
     brew install xcodegen
     xcodegen generate

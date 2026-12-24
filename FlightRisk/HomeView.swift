@@ -7,34 +7,58 @@ struct HomeView: View {
     @State private var showStats = false
 
     var body: some View {
-        VStack(spacing: 18) {
-            Spacer()
-            Text("FLIGHT\nRISK")
-                .font(.system(size: 64, weight: .black, design: .rounded))
-                .multilineTextAlignment(.center)
-                .lineSpacing(-8)
-                .foregroundStyle(Theme.sun)
-                .shadow(color: Theme.tomato, radius: 0, x: 5, y: 5)
-                .rotationEffect(.degrees(-4))
-            Gerald(mood: .happy).frame(maxWidth: 210)
-            SpeechBubble(text: model.quip)
-            Spacer()
-            if let m = model.unfinished {
-                Button("Resume \(m.config.kind.title)") { model.screen = .play }
-                    .buttonStyle(BigButtonStyle(fill: Theme.mint))
+        Adaptive {
+            HStack(spacing: 48) {
+                VStack(spacing: 24) {
+                    title
+                    Gerald(mood: .happy).frame(maxWidth: 320)
+                }
+                VStack(spacing: 18) {
+                    SpeechBubble(text: model.quip)
+                    buttons
+                }
+                .frame(maxWidth: 420)
             }
-            Button("New game") { model.screen = .setup }
-                .buttonStyle(BigButtonStyle())
-            HStack(spacing: 14) {
-                Button("Hall of fame") { showStats = true }
-                    .buttonStyle(BigButtonStyle(fill: Theme.sky))
-                Button("Settings") { showSettings = true }
-                    .buttonStyle(BigButtonStyle(fill: Theme.cream))
+            .padding(32)
+        } tall: {
+            VStack(spacing: 18) {
+                Spacer()
+                title
+                Gerald(mood: .happy).frame(maxWidth: 210)
+                SpeechBubble(text: model.quip)
+                Spacer()
+                buttons
             }
+            .frame(maxWidth: 560)
+            .padding(20)
         }
-        .padding(20)
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showStats) { StatsView() }
+    }
+
+    private var title: some View {
+        Text("FLIGHT\nRISK")
+            .font(.system(size: 64, weight: .black, design: .rounded))
+            .multilineTextAlignment(.center)
+            .lineSpacing(-8)
+            .foregroundStyle(Theme.sun)
+            .shadow(color: Theme.tomato, radius: 0, x: 5, y: 5)
+            .rotationEffect(.degrees(-4))
+    }
+
+    @ViewBuilder private var buttons: some View {
+        if let m = model.unfinished {
+            Button("Resume \(m.config.kind.title)") { model.screen = .play }
+                .buttonStyle(BigButtonStyle(fill: Theme.mint))
+        }
+        Button("New game") { model.screen = .setup }
+            .buttonStyle(BigButtonStyle())
+        HStack(spacing: 14) {
+            Button("Hall of fame") { showStats = true }
+                .buttonStyle(BigButtonStyle(fill: Theme.sky))
+            Button("Settings") { showSettings = true }
+                .buttonStyle(BigButtonStyle(fill: Theme.cream))
+        }
     }
 }
 

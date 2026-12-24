@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Plays through the app and attaches screenshots, so CI can show what it looks like without a phone.
@@ -8,6 +9,8 @@ final class TourTests: XCTestCase {
         continueAfterFailure = false
         app.launchArguments = ["-uitest"]
         app.launch()
+        // The same tour doubles as the iPad landscape check.
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
     }
 
     private func shot(_ name: String) {

@@ -7,35 +7,64 @@ struct PlayView: View {
     var body: some View {
         if let match = model.match {
             ZStack {
-                VStack(spacing: 8) {
-                    header(match)
-                    Scoreboard(match: match)
-                    HStack(alignment: .center, spacing: 10) {
-                        Gerald(mood: model.mood, beat: model.quipCount).frame(width: 62)
-                        SpeechBubble(text: model.quip)
-                    }
-                    turnStrip(match)
-                    Group {
-                        if model.keypad {
-                            KeypadView { model.record(.dart($0)) }
-                        } else {
-                            VStack(spacing: 2) {
-                                BoardView { model.record(.dart($0)) }
-                                    // A new turn or an undo takes the pin out.
-                                    .id("\(match.state.current)-\(match.state.round)-\(model.undos)")
-                                Text("Missed? Tap outside the board.").font(.caption2).opacity(0.7)
+                Adaptive {
+                    VStack(spacing: 8) {
+                        header(match)
+                        HStack(spacing: 20) {
+                            VStack(spacing: 10) {
+                                // Scrolls if there are more players than will fit.
+                                ScrollView { Scoreboard(match: match, wide: true).padding(.trailing, 6) }
+                                banter
+                                turnStrip(match)
+                                controls(match)
                             }
+                            .frame(maxWidth: 480)
+                            input(match)
                         }
                     }
-                    .frame(maxHeight: .infinity)
-                    controls(match)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 12)
+                } tall: {
+                    VStack(spacing: 8) {
+                        header(match)
+                        Scoreboard(match: match)
+                        banter
+                        turnStrip(match)
+                        input(match)
+                        controls(match)
+                    }
+                    .frame(maxWidth: 700)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 8)
                 }
-                .padding(.horizontal, 14)
-                .padding(.bottom, 8)
 
                 if match.state.isOver { WinnerView(match: match) }
             }
         }
+    }
+
+    private var banter: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Gerald(mood: model.mood, beat: model.quipCount).frame(width: 62, height: 62)
+            SpeechBubble(text: model.quip)
+        }
+    }
+
+    private func input(_ match: Match) -> some View {
+        Group {
+            if model.keypad {
+                KeypadView { model.record(.dart($0)) }
+                    .frame(maxWidth: 700, maxHeight: 560)   // giant keys help nobody
+            } else {
+                VStack(spacing: 2) {
+                    BoardView { model.record(.dart($0)) }
+                        // A new turn or an undo takes the pin out.
+                        .id("\(match.state.current)-\(match.state.round)-\(model.undos)")
+                    Text("Missed? Tap outside the board.").font(.caption2).opacity(0.7)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func header(_ match: Match) -> some View {
@@ -114,10 +143,17 @@ struct PlayView: View {
 
 struct Scoreboard: View {
     let match: Match
+    /// In the landscape column the cards form a grid instead of a sideways strip.
+    var wide = false
 
     var body: some View {
         if match.config.kind == .cricket {
             cricket
+        } else if wide {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+                ForEach(match.players.indices, id: \.self) { card($0) }
+            }
+            .padding(.vertical, 4)
         } else {
             ScrollViewReader { scroll in
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -146,7 +182,8 @@ struct Scoreboard: View {
             Text(small(i)).font(.caption2.weight(.bold)).lineLimit(1)
         }
         .padding(8)
-        .frame(width: match.players.count <= 2 ? (active ? 190 : 140) : (active ? 150 : 110), height: 108)
+        .frame(width: wide ? nil : match.players.count <= 2 ? (active ? 190 : 140) : (active ? 150 : 110), height: 108)
+        .frame(maxWidth: wide ? .infinity : nil)
         .sticker(s.isOut ? .gray : active ? Theme.sun : Theme.cream)
         .opacity(s.isOut ? 0.6 : 1)
     }

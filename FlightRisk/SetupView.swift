@@ -24,27 +24,25 @@ struct SetupView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    heading("Pick your poison")
-                    games
-                    Text(config.kind.rules)
-                        .font(.footnote)
-                        .fixedSize(horizontal: false, vertical: true)
-                    options
-                    heading("Who's throwing? (tap in order)")
-                    roster
+            Adaptive {
+                HStack(alignment: .top, spacing: 8) {
+                    column { gameChoice }
+                    VStack(spacing: 0) {
+                        column { crew }
+                        startButton
+                    }
                 }
-                .padding(20)
+                .frame(maxWidth: 1100)
+            } tall: {
+                VStack(spacing: 0) {
+                    column {
+                        gameChoice
+                        crew
+                    }
+                    startButton
+                }
+                .frame(maxWidth: 640)
             }
-
-            Button(ready ? "Game on!" : "Pick at least \(config.kind.minPlayers) player\(config.kind.minPlayers > 1 ? "s" : "")") {
-                if model.unfinished != nil { confirmDiscard = true } else { begin() }
-            }
-            .buttonStyle(BigButtonStyle(fill: ready ? Theme.mint : .gray))
-            .disabled(!ready)
-            .accessibilityIdentifier("start")
-            .padding(20)
         }
         .onAppear {
             // Start from the last crew and game.
@@ -59,12 +57,45 @@ struct SetupView: View {
                 if picked.count < GameKind.maxPlayers { picked.append(p.id) }
             }
         }
-        .confirmationDialog("Bin the unfinished game?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+        .alert("Bin the unfinished game?", isPresented: $confirmDiscard) {
             Button("Bin it and start", role: .destructive) { begin() }
+            Button("Keep it", role: .cancel) {}
         }
     }
 
     private func begin() { model.start(config, players: players) }
+
+    private func column(@ViewBuilder _ content: () -> some View) -> some View {
+        let inner = content()
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 18) { inner }
+                .padding(20)
+        }
+    }
+
+    @ViewBuilder private var gameChoice: some View {
+        heading("Pick your poison")
+        games
+        Text(config.kind.rules)
+            .font(.footnote)
+            .fixedSize(horizontal: false, vertical: true)
+        options
+    }
+
+    @ViewBuilder private var crew: some View {
+        heading("Who's throwing? (tap in order)")
+        roster
+    }
+
+    private var startButton: some View {
+        Button(ready ? "Game on!" : "Pick at least \(config.kind.minPlayers) player\(config.kind.minPlayers > 1 ? "s" : "")") {
+            if model.unfinished != nil { confirmDiscard = true } else { begin() }
+        }
+        .buttonStyle(BigButtonStyle(fill: ready ? Theme.mint : .gray))
+        .disabled(!ready)
+        .accessibilityIdentifier("start")
+        .padding(20)
+    }
 
     private func heading(_ text: String) -> some View {
         Text(text).font(.headline.weight(.heavy)).foregroundStyle(Theme.sun)
