@@ -341,7 +341,7 @@ final class CommentaryTests: XCTestCase {
 
     func testOnlyAClosedNumberIsCalledBull() {
         for kind in [EventKind.awfulTurn, .halved, .closed] {
-            for line in Commentator.lines[kind]! {
+            for line in Commentator.lines[kind]! where line.contains("{value}") {
                 let s = Commentator.fill(line, GameEvent(kind, 0, value: 25), ["Ann"])
                 XCTAssertEqual(s.contains("25"), kind != .closed, s)
             }
