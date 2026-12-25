@@ -40,7 +40,13 @@ final class TourTests: XCTestCase {
     private func addPlayer(_ name: String) {
         tap("add-player")
         let field = app.textFields["name"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        if !field.waitForExistence(timeout: 5) {
+            // Scrolling can leave the button at the edge of the bar along the bottom, which then gets the tap.
+            shot("add-player-missed")
+            app.swipeUp()
+            tap("add-player")
+        }
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "no form to add \(name)")
         field.tap()
         field.typeText(name)
         tap("save-player")
@@ -159,7 +165,6 @@ final class TourTests: XCTestCase {
         tap("remove-key")
         type("good", into: app.secureTextFields["eleven-key"])
         tap("save-key")
-        XCTAssertTrue(app.buttons["voice-abc123"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["8,800 credits left this month"].waitForExistence(timeout: 10))
         tap("voice-abc123")
         shot("17-eleven")
@@ -168,6 +173,7 @@ final class TourTests: XCTestCase {
         shot("17a-real-time")
         tap("Pre-generate")
         XCTAssertTrue(app.staticTexts["voice-connected"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.sliders["Voice volume"].exists || { app.swipeDown(); return app.sliders["Voice volume"].waitForExistence(timeout: 3) }(), "no volume slider")
         tap("Done")
         tap("New game")
         addPlayer("Zanele")

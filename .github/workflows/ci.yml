@@ -82,7 +82,8 @@ jobs:
           set -o pipefail
           python3 scripts/pretend_voices.py 8880 > "$RUNNER_TEMP/voices.log" &
           xcodebuild test-without-building -project FlightRisk.xcodeproj -scheme FlightRisk -destination "id=$SIM_UDID" \
-            -derivedDataPath "$RUNNER_TEMP/dd" -resultBundlePath "$RUNNER_TEMP/tour.xcresult" CODE_SIGNING_ALLOWED=NO | tail -60
+            -derivedDataPath "$RUNNER_TEMP/dd" -resultBundlePath "$RUNNER_TEMP/tour.xcresult" CODE_SIGNING_ALLOWED=NO \
+            | grep -E "^Test |error:|Executed"
       - name: Lines were recorded before they were needed
         run: |
           grep -c '"/v1/audio/speech"' "$RUNNER_TEMP/voices.log"
