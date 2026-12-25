@@ -31,7 +31,8 @@ final class TourTests: XCTestCase {
         // Lists only build what's near the screen, so a button further down doesn't exist until we scroll to it.
         if !b.waitForExistence(timeout: 3) || !b.isHittable {
             for _ in 0..<6 where !(b.exists && b.isHittable) { app.swipeUp(); usleep(500_000) }    // let it settle
-            for _ in 0..<9 where !(b.exists && b.isHittable) { app.swipeDown(); usleep(500_000) }
+            // Slowly: a flick can jump past it, and one more at the top closes the sheet.
+            for _ in 0..<14 where !(b.exists && b.isHittable) { app.swipeDown(velocity: .slow); usleep(500_000) }
         }
         XCTAssertTrue(b.exists, "no button \(id)")
         b.tap()
