@@ -82,6 +82,8 @@ private struct Logo: View {
             .minimumScaleFactor(0.5)
             .foregroundStyle(theme.sun)
             .shadow(color: theme.tomato, radius: 0, x: 0, y: size * 0.045)
+            .shadow(color: theme.ink, radius: 2)       // an outline, for the busier scenes
+            .shadow(color: theme.ink.opacity(0.7), radius: 5)
             .shadow(color: .black.opacity(0.5), radius: 12, y: 10)
             .accessibilityLabel("Flight Risk")
     }

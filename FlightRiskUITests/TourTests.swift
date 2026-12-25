@@ -132,6 +132,12 @@ final class TourTests: XCTestCase {
         for theme in ["neon", "pirate", "haunted", "spy", "brit", "braai"] {
             tap("theme-\(theme)")
             shot("14-\(theme)")
+            tap("New game")
+            tap("start")
+            let bin = app.buttons["Bin it and start"]
+            if bin.waitForExistence(timeout: 2) { bin.tap() }
+            shot("14-\(theme)-board")
+            tap("menu")
         }
     }
 
@@ -146,7 +152,9 @@ final class TourTests: XCTestCase {
         tap("Settings")
         app.swipeUp()
         tap("engine-device")
-        XCTAssertTrue(app.buttons["device-download"].waitForExistence(timeout: 5), "no way to download Kokoro")
+        let download = app.buttons["device-download"]
+        for _ in 0..<4 where !download.waitForExistence(timeout: 2) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(download.exists, "no way to download Kokoro")
         shot("14a-on-device")
         tap("engine-kokoro")
         type("127.0.0.1", into: app.textFields["kokoro-address"])

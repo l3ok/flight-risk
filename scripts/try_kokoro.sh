@@ -22,6 +22,7 @@ import Foundation
 
 @main struct Try {
     @MainActor static func main() async throws {
+        setvbuf(stdout, nil, _IOLBF, 0)     // so a crash doesn't swallow what came before
         let out = URL(fileURLWithPath: CommandLine.arguments[1])
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let device = OnDeviceVoice(folder: folder)
@@ -62,8 +63,19 @@ import Foundation
 END
 cd "$work"
 swift build -c release
-# macOS kills a program with a bad signature the moment it starts, so sign it afresh.
 app="$(swift build -c release --show-bin-path)/Try"
-codesign --verify --verbose "$app" || true
-codesign --force --sign - "$app"
-"$app" "$out"
+"$app" "$out" && exit
+code=$?
+# Say where it crashed: the report turns up a few seconds later.
+sleep 20
+report=$(ls -t "$HOME"/Library/Logs/DiagnosticReports/Try*.ips 2>/dev/null | head -1)
+[ -n "$report" ] && python3 - "$report" <<'END'
+import json, sys
+text = open(sys.argv[1]).read().split("\n", 1)[1]
+r = json.loads(text)
+print("crash:", r.get("exception"), r.get("termination"), r.get("vmRegionInfo", "")[:600])
+images = r["usedImages"]
+for f in r["threads"][r["faultingThread"]]["frames"][:30]:
+    print("  ", images[f["imageIndex"]].get("name"), f.get("symbol"), f.get("symbolLocation"))
+END
+exit $code
