@@ -32,7 +32,7 @@ final class TourTests: XCTestCase {
         if !b.waitForExistence(timeout: 3) || !b.isHittable {
             for _ in 0..<6 where !(b.exists && b.isHittable) { app.swipeUp(); usleep(500_000) }    // let it settle
             // Slowly: a flick can jump past it, and one more at the top closes the sheet.
-            for _ in 0..<14 where !(b.exists && b.isHittable) { app.swipeDown(velocity: .slow); usleep(500_000) }
+            for _ in 0..<30 where !(b.exists && b.isHittable) { app.swipeDown(velocity: .slow); usleep(500_000) }
         }
         XCTAssertTrue(b.exists, "no button \(id)")
         b.tap()
