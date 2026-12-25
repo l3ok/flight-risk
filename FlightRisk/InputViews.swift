@@ -163,7 +163,8 @@ private struct BoardFace: View {
         }
     }
 
-    /// What holds the board up: a cabinet, a HUD, a ship's wheel or something spiky.
+    /// What holds the board up: a cabinet, a HUD, a ship's wheel, something spiky, a daisy, a cork
+    /// noticeboard or a ring of rugby balls.
     private func surround(_ ctx: GraphicsContext, _ g: BoardGeometry) {
         let u = g.unit
         var raised = ctx
@@ -206,6 +207,45 @@ private struct BoardFace: View {
                 raised.fill(p, with: .color(theme.panelTop))
                 ctx.stroke(p, with: .color(theme.edge), lineWidth: 2 * u)
             }
+        case .groovy:
+            for corner in 0..<4 {
+                let a = Double(corner) * 90 + 45
+                for (size, colour) in [(0.34, theme.tomato), (0.23, theme.sun), (0.12, theme.cream)] {
+                    let petal = spot(g, 1.13, a, size, size)
+                    if size > 0.3 { raised.fill(petal, with: .color(colour)) } else { ctx.fill(petal, with: .color(colour)) }
+                }
+            }
+        case .ticket:
+            let half: Double = 1.115 * g.radius
+            let box = CGRect(x: Double(g.centre.x) - half, y: Double(g.centre.y) - half, width: half * 2, height: half * 2)
+            ctx.fill(Path(box), with: .color(Color(red: 0.78, green: 0.60, blue: 0.40)))
+            for i in 0..<150 {      // the flecks in the cork
+                let k = Double(i)
+                let x: Double = (k * 0.6180).truncatingRemainder(dividingBy: 1) * 2 - 1
+                let y: Double = (k * 0.7549).truncatingRemainder(dividingBy: 1) * 2 - 1
+                ctx.fill(Path(ellipseIn: CGRect(origin: g.point(x * 1.08, y * 1.08), size: CGSize(width: 5 * u, height: 3 * u))),
+                         with: .color(Color(red: 0.52, green: 0.35, blue: 0.20).opacity(0.7)))
+            }
+            ctx.stroke(Path(box.insetBy(dx: 3 * u, dy: 3 * u)), with: .color(theme.cream), lineWidth: 7 * u)
+            for corner in 0..<4 {
+                let a = Double(corner) * 90 + 45
+                raised.fill(spot(g, 1.34, a, 0.05, 0.05), with: .color(corner % 2 == 0 ? theme.edge : theme.sky))
+                ctx.fill(spot(g, 1.355, a, 0.015, 0.015), with: .color(.white.opacity(0.8)))
+            }
+        case .plank:
+            for corner in 0..<4 {
+                let a = Double(corner) * 90 + 45
+                raised.fill(spot(g, 1.3, a, 0.17, 0.12), with: .color(Color(red: 0.62, green: 0.31, blue: 0.14)))
+                ctx.stroke(spot(g, 1.3, a, 0.17, 0.12), with: .color(theme.ink), lineWidth: 2 * u)
+                var seam = Path()
+                seam.move(to: g.polar(1.14, a))
+                seam.addLine(to: g.polar(1.46, a))
+                for side in [-1.0, 1.0] {
+                    seam.move(to: g.polar(1.15, a))
+                    seam.addQuadCurve(to: g.polar(1.45, a), control: g.polar(1.3, a + side * 6))
+                }
+                ctx.stroke(seam, with: .color(theme.cream), lineWidth: 2 * u)
+            }
         }
 
         let ring = g.disc(BoardGeometry.margin - 0.015)
@@ -213,6 +253,21 @@ private struct BoardFace: View {
         if theme.style == .neon { ctx.stroke(ring, with: .color(theme.edge.opacity(0.35)), lineWidth: 8 * u) }
         let rim = Gradient(colors: [theme.edge, theme.boardDark, theme.edge])
         ctx.stroke(ring, with: .linearGradient(rim, startPoint: g.point(-0.8, -0.8), endPoint: g.point(0.8, 0.8)), lineWidth: 4.5 * u)
+    }
+
+    /// An oval on the way out to a corner, `long` in that direction and `wide` across it.
+    private func spot(_ g: BoardGeometry, _ out: Double, _ angle: Double, _ long: Double, _ wide: Double) -> Path {
+        let a: Double = angle * .pi / 180
+        var p = Path()
+        for step in 0..<48 {
+            let t = Double(step) * .pi / 24
+            let along: Double = out + long * cos(t)
+            let across: Double = wide * sin(t)
+            let dot = g.point(along * sin(a) + across * cos(a), across * sin(a) - along * cos(a))
+            if step == 0 { p.move(to: dot) } else { p.addLine(to: dot) }
+        }
+        p.closeSubpath()
+        return p
     }
 
     /// A turned wooden spoke of the ship's wheel.

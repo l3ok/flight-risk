@@ -128,7 +128,7 @@ final class TourTests: XCTestCase {
         shot("13a-six-players")
         tap("menu")
         // Every theme's lettering and scenery.
-        for theme in ["neon", "pirate", "haunted"] {
+        for theme in ["neon", "pirate", "haunted", "spy", "brit", "braai"] {
             tap("theme-\(theme)")
             shot("14-\(theme)")
         }

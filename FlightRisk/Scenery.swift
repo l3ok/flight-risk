@@ -45,7 +45,7 @@ struct Backdrop: View {
     }
 }
 
-/// Dust in the pub, warp streaks in space, sea glints, and wisps in the manor.
+/// Dust in the pub, warp streaks in space, sea glints, wisps in the manor, lava-lamp blobs, rain, and sparks off the fire.
 private struct Drift: View {
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -73,6 +73,19 @@ private struct Drift: View {
                     case "haunted":
                         let y: Double = height * (1 - phase)
                         ctx.fill(Path(ellipseIn: CGRect(x: lane + sway * 2, y: y, width: 9, height: 9)), with: .color(theme.mint.opacity(twinkle)))
+                    case "spy":
+                        let y: Double = height * (1 - phase)
+                        let r: Double = 10 + (k * 0.43).truncatingRemainder(dividingBy: 1) * 22
+                        let tint: Color = [theme.tomato, theme.sun, theme.sky][i % 3]
+                        ctx.fill(Path(ellipseIn: CGRect(x: lane + sway * 2, y: y, width: r, height: r * 1.15)), with: .color(tint.opacity(twinkle * 0.7)))
+                    case "brit":
+                        let y: Double = (t * speed * 22 + k * 0.618).truncatingRemainder(dividingBy: 1) * height
+                        ctx.fill(Path(CGRect(x: lane, y: y, width: 1.5, height: 20)), with: .color(theme.sky.opacity(0.3)))
+                    case "braai":
+                        let rise: Double = (t * speed * 4 + k * 0.618).truncatingRemainder(dividingBy: 1)
+                        let glow: Double = (1 - rise) * (0.5 + twinkle)
+                        let tint: Color = i % 2 == 0 ? theme.tomato : theme.sun
+                        ctx.fill(Path(ellipseIn: CGRect(x: lane + sway * (1 + rise * 2), y: height * (1 - rise), width: 4, height: 4)), with: .color(tint.opacity(glow)))
                     default:
                         let y: Double = height * (1 - phase)
                         ctx.fill(Path(ellipseIn: CGRect(x: lane + sway, y: y, width: 5, height: 5)), with: .color(theme.sun.opacity(twinkle)))

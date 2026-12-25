@@ -500,6 +500,8 @@ final class CommentaryTests: XCTestCase {
         var rng = SeededGenerator(seed: 7)
         var teller = Commentator(seed: 1)
         var seen: Set<EventKind> = []
+        // What each kind of event sometimes turns up without.
+        var lacksValue: Set<EventKind> = [], lacksVictim: Set<EventKind> = []
         for kind in GameKind.allCases {
             for round in 0..<60 {
                 var m = match(kind, max(kind.minPlayers, 1 + round % 4)) {
@@ -513,10 +515,8 @@ final class CommentaryTests: XCTestCase {
                     let events = m.record(.dart(dart))
                     for e in events {
                         seen.insert(e.kind)
-                        for line in Commentator.pool(e.kind, .pirate, gentle: false)
-                        where e.victim != nil || !line.contains("{victim}") {
-                            XCTAssertFalse(Commentator.fill(line, e, ["a", "b", "c", "d"]).contains("{"), "\(e) \(line)")
-                        }
+                        if e.value == nil { lacksValue.insert(e.kind) }
+                        if e.victim == nil { lacksVictim.insert(e.kind) }
                     }
                     let said = teller.remark(events, names: ["a", "b", "c", "d"], narrator: .ghost, gentle: round % 5 == 0)
                     XCTAssertFalse(said?.contains("{") ?? false, said ?? "")
@@ -526,6 +526,15 @@ final class CommentaryTests: XCTestCase {
             }
         }
         XCTAssertTrue(seen.isSuperset(of: [.dud, .missedCheckout]))
+        for narrator in Narrator.allCases {
+            for kind in seen {
+                for line in Commentator.pool(kind, narrator, gentle: false) + Commentator.pool(kind, narrator, gentle: true) {
+                    XCTAssertFalse(line.contains("{value}") && lacksValue.contains(kind), "\(narrator) \(kind) \(line)")
+                    // Only a win copes without a victim: its other lines get used instead.
+                    XCTAssertFalse(line.contains("{victim}") && lacksVictim.contains(kind) && kind != .win, "\(narrator) \(kind) \(line)")
+                }
+            }
+        }
     }
 
     func testDudMissedCheckoutAndLastPlace() {

@@ -19,7 +19,7 @@ struct HomeView: View {
                     VStack(alignment: .trailing, spacing: 16) {
                         icons
                         Spacer(minLength: 0)
-                        ThemePicker(height: min(124, geo.size.height * 0.165))
+                        ThemePicker(height: min(124, geo.size.height * 0.165), rows: 2)
                         HomeButtons()
                     }
                     .frame(width: geo.size.width * 0.45)
@@ -37,7 +37,7 @@ struct HomeView: View {
                 Spacer(minLength: 0)
                 HomeGreeting(face: 150)
                 Spacer(minLength: 0)
-                ThemePicker(height: 92)
+                ThemePicker(height: 60)
                 HomeButtons()
             }
             .frame(maxWidth: 600)
@@ -103,22 +103,31 @@ private struct HomeButtons: View {
     }
 }
 
-/// Four worlds, one tap apart.
+/// Every world, one tap away.
 struct ThemePicker: View {
     var height: CGFloat = 100
+    var rows = 3
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-            ForEach(Theme.all) { t in
-                Button { model.themeID = t.id } label: {
-                    ThemeCard(theme: t, height: height, chosen: model.themeID == t.id)
+        let all = Theme.all
+        VStack(spacing: 12) {
+            ForEach(0..<rows, id: \.self) { row in
+                // Shared out so that no row has a gap.
+                HStack(spacing: 12) {
+                    ForEach(all[(all.count * row / rows)..<(all.count * (row + 1) / rows)]) { card($0) }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(t.name)
-                .accessibilityIdentifier("theme-\(t.id)")
             }
         }
+    }
+
+    private func card(_ t: Theme) -> some View {
+        Button { model.themeID = t.id } label: {
+            ThemeCard(theme: t, height: height, chosen: model.themeID == t.id)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(t.name)
+        .accessibilityIdentifier("theme-\(t.id)")
     }
 }
 
@@ -146,7 +155,7 @@ private struct ThemeCard: View {
                 Text(theme.name)
                     .titleFont(18, theme)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    .minimumScaleFactor(0.5)
                     .foregroundStyle(Color.white)
                     .shadow(color: .black, radius: 3)
                     .padding(.horizontal, 10)

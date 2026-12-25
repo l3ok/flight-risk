@@ -25,7 +25,8 @@ import Foundation
         let out = URL(fileURLWithPath: CommandLine.arguments[1])
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let device = OnDeviceVoice(folder: folder)
-        let cast = [("bm_george", 1.0), ("am_michael", 1.05), ("bm_fable", 0.95), ("bf_emma", 0.9)]
+        let cast = [("bm_george", 1.0), ("am_michael", 1.05), ("bm_fable", 0.95), ("bf_emma", 0.9),
+                    ("bm_lewis", 1.05), ("bm_daniel", 1.0), ("bf_isabella", 1.0)]
         precondition(!device.installed && !device.crashed)
         var start = Date()
         try await device.install(voices: cast.map(\.0)) { _ in }
@@ -60,4 +61,9 @@ import Foundation
 }
 END
 cd "$work"
-swift run -c release Try "$out"
+swift build -c release
+# macOS kills a program with a bad signature the moment it starts, so sign it afresh.
+app="$(swift build -c release --show-bin-path)/Try"
+codesign --verify --verbose "$app" || true
+codesign --force --sign - "$app"
+"$app" "$out"

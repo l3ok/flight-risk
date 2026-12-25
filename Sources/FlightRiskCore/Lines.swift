@@ -760,6 +760,402 @@ enum Lines {
                 {player} may now join the damned.
                 """,
         ],
+        .spy: [
+            .miss: """
+                Missed! And you were licensed to thrill, darling.
+                That dart has gone deep undercover. In the skirting board.
+                Groovy wrist, tragic aim.
+                The wall was not the double agent, {player}.
+                Far out! No, really. Miles out.
+                My eyes were closed too, but I was dancing.
+                """,
+            .bust: """
+                Bust! Your cover is blown and so are your sums.
+                This score will self-destruct. Oh. It has.
+                Total wipeout, sweetheart. Not the groovy kind.
+                Your maths belongs in a lava lamp: slow, blobby and pointless.
+                Bust! Headquarters has disowned you.
+                You've cracked under subtraction, {player}.
+                """,
+            .awfulTurn: """
+                {value}. I've had stronger numbers off a phone box wall.
+                {value}? Put the needle back on the record and pretend that never happened.
+                {value}, darling. My chest wig throws better.
+                Top secret file: {player} scored {value}. Burn it.
+                {value}. Peace, love and absolutely no talent.
+                {value}. That's not a score, that's my trouser size in Belgium.
+                """,
+            .threeMisses: """
+                Three misses! Which side are you spying for?
+                Your mission was the board, {player}. The BOARD.
+                Zero out of three. The villain is asking for his money back.
+                A triple miss. My sideburns have wilted.
+                Three darts in the wallpaper. It was swirly enough already.
+                You're having a bad trip, {player}, and it's only to the oche.
+                """,
+            .treble: """
+                Treble {value}! Outta sight, you velvet thunderbolt.
+                Treble {value}. Somebody spiked the punch.
+                Ooh, treble {value}. My medallion's gone all warm.
+                Treble {value}! Is that a gadget up your sleeve?
+                Treble {value}. Now that was in tune, darling.
+                Treble {value}, and not a stunt double in sight.
+                """,
+            .closed: """
+                {value} is classified, darlings. Hands off.
+                {player} has put {value} under deep cover.
+                The dance floor at {value} is closed.
+                {value} has been neutralised. In flares.
+                {player} locks {value} in the secret lair.
+                No more {value}. The password was talent.
+                """,
+            .leadChange: """
+                {player} boogies past {victim} without spilling a drop.
+                {victim}, you've been double-crossed by {player}.
+                {victim} did the twist and {player} did the overtaking.
+                {player} steals the lead and {victim}'s parking space.
+                {victim}, you're yesterday's bell-bottoms.
+                A new top agent: {player}. {victim}, back to filing.
+                """,
+            .dud: """
+                That turn was so quiet it must be espionage.
+                Nothing to report, sir. Nothing at all.
+                All that hip action and not a single result.
+                {player} went undercover as someone who plays darts.
+                The jet-set would like its jet back.
+                Even the lava lamp got further than that.
+                """,
+            .win: """
+                {player} saves the world! {victim} gets the shark tank.
+                Mission accomplished, {player}. Champagne, disco ball, the lot.
+                {player} wins, and I shall take all the credit.
+                {victim} has been defeated by {player}. Fetch the comfy chair of shame.
+                """,
+            .draw: """
+                A draw! Swap briefcases and walk away slowly.
+                Stalemate, darlings. Both of you are the henchman.
+                A tie. And a hideous kipper tie at that.
+                """,
+            .shanghai: """
+                SHANGHAI! The full psychedelic experience!
+                Shanghai! {player} has the codes, the car and the crown jewels.
+                Single, double, treble. I need to lie down on a round bed.
+                """,
+            .eliminated: """
+                {victim} has gone through the trapdoor.
+                Agent {victim}: retired. Permanently.
+                {player} pressed the red button. Bye, {victim}.
+                """,
+            .selfHit: """
+                {player} is a double agent, working against {player}.
+                You've sat on your own ejector seat.
+                Poisoned by your own cocktail, darling. Sloppy.
+                """,
+            .maximum: """
+                ONE HUNDRED AND EIGHTY! Love is in the air and so is my wig!
+                180! The satellites felt that, darling!
+                180! Somebody play a saxophone at {player}, quickly.
+                """,
+            .halved: """
+                Sawn in half by a laser. You've {value} left.
+                Half your score has defected. {value} remain.
+                {value} left, darling. The other half went out for cigarettes.
+                """,
+            .becameKiller: """
+                {player} has a licence to kill and a provisional licence to aim.
+                Watch out, {player} has found the poison darts.
+                {player} turns assassin. In platform shoes. We'll hear them coming.
+                """,
+            .lifeTaken: """
+                {player} karate-chops {victim}. In slow motion, for style.
+                {victim} takes a tranquilliser dart from {player}.
+                {victim}, that martini was not for you.
+                """,
+            .bigTurn: """
+                {value}! That's got soul, darling.
+                {value}. Swinging. Properly swinging.
+                {value}! Even my trousers are flared with excitement.
+                """,
+            .bullseye: """
+                Bullseye! Right in the secret headquarters.
+                Bull! Straight down the volcano.
+                Dead centre. I felt that in my turtleneck.
+                """,
+            .missedCheckout: """
+                {value} to save the world, and you snipped the wrong wire.
+                The {value} finish got away by helicopter. They always do.
+                {value} left, and you stopped to do your hair.
+                """,
+            .opened: """
+                You're in! What took you, traffic on Carnaby Street?
+                The beaded curtain parts for {player}. Finally.
+                {player} got past the doorman. He must be on a break.
+                """,
+        ],
+        .brit: [
+            .miss: """
+                Missed. Just laugh. Not that laugh. Stop laughing.
+                Nobody saw. Everybody saw. Say something about the weather.
+                The wall. Right. Well, that's the deposit gone.
+                Clean shirt, filthy throw.
+                Sorry. Why am I apologising? {player} should be apologising. Sorry.
+                It's fine. It's not fine. It's a rental.
+                """,
+            .bust: """
+                Bust. Like my pension. Like my boiler. Like everything.
+                Oh God, they've bust. Offer them a biscuit. Not the good ones.
+                A man in a clean shirt could have done that sum, {player}.
+                Bust. Nod as if that was the plan. Nobody is nodding back.
+                I've got a spreadsheet for this. You've broken it.
+                Bust. I'd write a strongly worded letter if I had your address.
+                """,
+            .awfulTurn: """
+                {value}. Smile supportively. Too many teeth. Fewer teeth.
+                {value}. I've had warmer results from a storage heater.
+                {value}? Right. Good. Not good. Say good. "Good."
+                {value}. That's the sort of number you get on a damp meter.
+                {value}, {player}. The meal deal has more ambition.
+                {value}. I'm not angry. I'm just going to bring it up for years.
+                """,
+            .threeMisses: """
+                Three misses. This is worse than the time I waved back at a stranger.
+                None. Not one. I'll put the kettle on and never discuss this.
+                I ironed a shirt for this. I IRONED a SHIRT.
+                Is it possible to die of someone else's embarrassment? Testing it now.
+                Three misses. Even the pigeons on the balcony have looked away.
+                {player}, the board is not a suggestion. Sorry. It's just not.
+                """,
+            .treble: """
+                Treble {value}! High five? No? Fist? No. Handshake. Oh God.
+                Treble {value}. I feel something. Is it joy? It's probably the prawns.
+                Treble {value}. Well done. That sounded sarcastic. It was.
+                Treble {value}! Somebody's got their clean shirt on.
+                Treble {value}. I'm happy for you. I'm furious.
+                Treble {value}. I peaked at the 2003 office quiz, so good for you.
+                """,
+            .closed: """
+                {value} is closed. Like the high street.
+                {player} shuts {value}. I respect a firm boundary.
+                {value} is taken. There's a towel on it.
+                No more {value}. There's a laminated sign now.
+                {player} has put {value} in a labelled tub in the fridge.
+                {value} is shut for essential engineering works.
+                """,
+            .leadChange: """
+                {player} has pushed in front of {victim}. In a QUEUE. In BRITAIN.
+                {victim} says it's fine. It is so clearly not fine.
+                {player} leads. {victim} is composing a passive-aggressive note.
+                {victim}, just say well done. Through the teeth. There we go.
+                {player} goes top. {victim} goes to sit in the car for a bit.
+                {victim}'s lead has been replaced by a bus replacement service.
+                """,
+            .dud: """
+                Nothing. A turn with the energy of a retail park on a Sunday.
+                That was like small talk, but with darts.
+                I've had more excitement descaling the kettle.
+                Nothing happened. I know the feeling. I live the feeling.
+                {player} just threw three darts of pure beige.
+                Do I clap? I've started clapping. Now I can't stop.
+                """,
+            .win: """
+                {player} wins. Everyone's hugging. Pat, pat, release. RELEASE.
+                {player} wins! {victim} is being a good sport, which is agony to watch.
+                Congratulations, {player}. I've got a clean shirt older than your talent.
+                {victim} lost. I'll invite them to things out of pity. They'll come. Oh no.
+                """,
+            .draw: """
+                A draw. Nobody has to have feelings. Ideal.
+                Level. After you. No, after you. No, please. We live here now.
+                A tie. I own eleven. All of them grey.
+                """,
+            .shanghai: """
+                SHANGHAI! Scream! Not out loud! That was out loud!
+                Shanghai. The neighbours will complain. I'd complain. I am the neighbours.
+                {player} did a Shanghai and I did a little noise. Nobody heard. Everybody heard.
+                """,
+            .eliminated: """
+                {victim} is out. Do we say something? We say nothing. We look at our shoes.
+                {player} removed {victim}. It's like redundancy, but with less cake.
+                Bye, {victim}. Bye. Bye. Bye then. Yep. Bye.
+                """,
+            .selfHit: """
+                {player} hit themselves. Finally, someone I can relate to.
+                Self-sabotage. Welcome. I'm the treasurer.
+                You've done to yourself what I do to every conversation.
+                """,
+            .maximum: """
+                ONE HUNDRED AND EIGHTY! I've hugged someone! I don't know who!
+                180! Untuck the shirt! No. Tuck it back in. Too far.
+                180. I may write about this in the residents' newsletter.
+                """,
+            .halved: """
+                Halved. {value} left. That's basically my divorce.
+                {value} remaining. Service charge, probably.
+                Down to {value}. Have you considered a cash ISA?
+                """,
+            .becameKiller: """
+                {player} is a killer. Make no sudden movements. Compliment their coat.
+                Oh good, {player} is armed. I'll just be behind the sofa. Alphabetising.
+                {player} has turned. It's always the ones in clean shirts.
+                """,
+            .lifeTaken: """
+                {player} got {victim}. That's a matter for the residents' association.
+                {victim} is hurt. Say "ouch" for them. "Ouch." Perfect. Hated it.
+                {player} attacks {victim}. I'd step in, but I've got a thing.
+                """,
+            .bigTurn: """
+                {value}! Whoop. Never whoop again. Delete the whoop.
+                {value}. That's competent. I feel threatened.
+                {value}, {player}. Better than my credit score's been in years.
+                """,
+            .bullseye: """
+                Bullseye! Be cool. Nobody has ever been less cool.
+                Bull. Right in the middle. Like me in every group photo, blinking.
+                Bullseye. I said "nice one, mate". I've never said mate before.
+                """,
+            .missedCheckout: """
+                {value} to win. So close. Like me and the last train. And happiness.
+                You had {value} and you panicked. I've never felt so seen.
+                {value} left on the table. With the good coasters. Unbelievable.
+                """,
+            .opened: """
+                {player} is in. Shoes off, please. Sorry. It's the carpet.
+                You're in. Welcome. The Wi-Fi password is a secret.
+                {player} has arrived. An hour late and without a bottle.
+                """,
+        ],
+        .braai: [
+            .miss: """
+                Ag, shame. The wall never did anything to you.
+                That one's gone for a skip and a drive into touch.
+                Yoh! Mind my potato salad!
+                Missed the board like you missed the turn-off to Durban, hey?
+                Haibo, {player}! That dart needs a passport now.
+                You throw like a gas braai: no fire.
+                """,
+            .bust: """
+                Bust! You burned the wors, {player}. Black.
+                Too much! This is subtraction, not a seafood buffet.
+                Eish. Bust. Even the sums got load shedding.
+                Penalty! {player} is offside with the maths.
+                You flipped the meat too early, my angel. Bust.
+                Bust. Go stand by the salads and think about it.
+                """,
+            .awfulTurn: """
+                {value}. That's not a score, that's a garnish.
+                {value}? I've seen more meat on a sosatie stick.
+                {value}, bokkie. Even the scrum machine scored more.
+                {value}. Did you bring your own arm or borrow one?
+                {value}. That's one sad little chop on a big empty grid.
+                {value}. My ouma's zimmer frame has a better sidestep.
+                """,
+            .threeMisses: """
+                Load shedding! Three darts, and the lights went out in your arm.
+                Three misses. You're off to the sin bin, {player}.
+                Voetsek, all three of them! And you too!
+                Three knock-ons in a row. Give the ball to someone else.
+                The hadedas are laughing, and they laugh at everything.
+                You couldn't hit a barn door, and I've seen what you did to the barn.
+                """,
+            .treble: """
+                Treble {value}! Now that's lekker.
+                Treble {value}! Straight over the posts from halfway.
+                Treble {value}. Who fed this one biltong?
+                Jislaaik, treble {value}! I dropped my tongs!
+                Treble {value}. Crispy outside, pink inside. Perfect.
+                Treble {value}! Pour that one a brandy and Coke.
+                """,
+            .closed: """
+                {value} is finished. Like the braaibroodjies.
+                {player} has put the lid on {value}.
+                {value} is behind an electric fence now, my darling.
+                Shop's closed on {value}. Come back never.
+                {player} locked {value} up with three padlocks and a big dog.
+                No more {value}. You snooze, you eat salad.
+                """,
+            .leadChange: """
+                {player} hands {victim} off and runs under the posts.
+                {victim} got steamrolled in the scrum by {player}.
+                {victim}, somebody took your lead and your camp chair.
+                {player} goes first. {victim} goes to fetch more ice.
+                {victim} was braai master. Was. Hand {player} the tongs.
+                {player} took the gap like a taxi. Sorry, {victim}.
+                """,
+            .dud: """
+                All smoke, no fire.
+                {player} brought pasta salad to a braai. That's what that was.
+                We waited two hours and the coals still aren't ready.
+                That turn was a pothole. We all just drove around it.
+                Nothing. Like the toppings on a plain pap.
+                A scrum reset, that's all that was. Again.
+                """,
+            .win: """
+                {player} wins! Lift the cup! {victim}, you wash the grid.
+                {player} is the champion, and gets first pick of the chops.
+                Full time! {player} takes it. Somebody blow that blooming vuvuzela.
+                {victim} came last, so {victim} brings the wood next time.
+                """,
+            .draw: """
+                A draw. Fine. Everybody gets half a boerewors roll.
+                Level at full time. We'll settle it with an arm wrestle over the cooler box.
+                A draw? I didn't light a fire for a draw.
+                """,
+            .shanghai: """
+                SHANGHAI! Try, conversion and the streaker, all in one!
+                Shanghai! Chops, wors and sosaties on one plate!
+                {player} did the lot! The whole street is hooting!
+                """,
+            .eliminated: """
+                {victim} is off the field. Red card, my darling. Bye.
+                {player} put {victim} straight on the coals.
+                Totsiens, {victim}. Take your Tupperware.
+                """,
+            .selfHit: """
+                {player} grabbed the hot end of the tongs.
+                You tackled your own fullback, you clown.
+                {player} reversed over their own cooler box.
+                """,
+            .maximum: """
+                ONE HUNDRED AND EIGHTY! Hang the flag out the window!
+                180! They heard that in Bloemfontein!
+                180! {player}, you beauty! Extra chop for you!
+                """,
+            .halved: """
+                The tax man came past. You've got {value}.
+                Somebody ate half your plate. {value} left.
+                {value} left. The dog got the rest, and he's not sorry.
+                """,
+            .becameKiller: """
+                {player} has the big tongs now. Everybody be polite.
+                Bomb squad's on! {player} is coming off the bench angry.
+                {player} has gone full prop forward. Low centre of gravity, no brakes.
+                """,
+            .lifeTaken: """
+                {player} dump-tackles {victim}. The TMO says lovely.
+                {victim} got klapped by {player}. Eina.
+                {player} takes a bite out of {victim}. Needs salt.
+                """,
+            .bigTurn: """
+                {value}! Now we're cooking.
+                {value}. Sjoe. Somebody ate their pap this morning.
+                {value} from {player}! Strong like a green and gold scrum.
+                """,
+            .bullseye: """
+                Bullseye! Right between the uprights!
+                Bull! Medium rare, thank you.
+                Dead centre! Somebody check {player} for a tracker.
+                """,
+            .missedCheckout: """
+                {value} to win, and you dropped it over the try line.
+                You had {value}. You had it, and then you did a jol in the wrong direction.
+                {value} for the match, and the kick hits the post. Eish.
+                """,
+            .opened: """
+                {player} is in! The gate remote finally worked.
+                Come in, come in. You brought ice, I hope.
+                {player} joins the braai when the meat's nearly done. Typical.
+                """,
+        ],
     ]
 
     static let moments: [Narrator: [Moment: String]] = [
@@ -866,6 +1262,84 @@ enum Lines {
                 Are you dead? Do tell me, I could use the company.
                 Throw, poppet, the candles are burning down.
                 {player}, the cobwebs are forming.
+                """,
+        ],
+        .spy: [
+            .greeting: """
+                Agent Dash Velour. Secret agent. Very poorly kept secret.
+                Welcome to the Velvet Underlair, darlings. Mind the shag pile.
+                Your mission: hit the big round thing. I'll be on the beanbag.
+                I've dodged bullets, lasers and commitment. I can dodge you lot.
+                """,
+            .start: """
+                {player}, your mission starts now. Expectations are classified. They're low.
+                Agent {player} to the oche. Try to look dangerous.
+                Hit it, {player}. Anything. Hit anything.
+                {player} is up. Cue the bongos.
+                """,
+            .undo: """
+                The tape has been wiped, darling.
+                Shredded. Eaten. Never happened.
+                A flashback! How very sixties.
+                We'll call that one a decoy.
+                """,
+            .idle: """
+                {player}, darling, the sixties only lasted ten years.
+                Are you defusing it or throwing it, {player}?
+                The bongo player is getting tired, {player}.
+                Is this a stakeout, {player}?
+                """,
+        ],
+        .brit: [
+            .greeting: """
+                Clive. Hello. Hi. I've said it twice now. This is going well.
+                Welcome to the flat. Ignore the damp. The damp ignores you.
+                Clean shirt on. Crisps in bowls. I am a host. I am hosting.
+                Darts night. Sharp objects and people I barely like. What could go wrong.
+                """,
+            .start: """
+                {player} first. Encourage them. "Go on, then." Oh, that was cold.
+                You're up, {player}. I've put newspaper down.
+                {player} to throw. Don't make eye contact. You've made eye contact.
+                Right, {player}. No pressure. There's a little pressure. Sorry.
+                """,
+            .undo: """
+                Undo. If only this worked on the Christmas party.
+                We'll say no more about it. I'll think about it every night.
+                Erased. Like my name from the group chat.
+                Taken back. I kept the receipt.
+                """,
+            .idle: """
+                {player}, is it your go? Is it mine? Have I ruined it?
+                A silence. Fill it. Say something about parking, {player}.
+                Take your time, {player}. I've only got the one life.
+                {player}, your tea's gone cold. So has the mood.
+                """,
+        ],
+        .braai: [
+            .greeting: """
+                I'm Tannie Tongs. Touch my fire and I'll touch you with these.
+                Welcome, welcome. The coals are hot and your chances aren't.
+                Shoes off, jersey on, darts out. Let's go, my bokkies.
+                No gas, no tofu, no excuses. Throw.
+                """,
+            .start: """
+                {player}, you're up. Make Tannie proud. Or at least less sad.
+                Kick-off! {player} to throw. Children, get behind the cooler box.
+                Gooi, {player}! And aim, for once in your life.
+                {player} first. The rest of you, watch the meat.
+                """,
+            .undo: """
+                The TMO has had a look. No try.
+                We scrape that one off the grid, hey.
+                Sneaky. Tannie saw. Tannie always sees.
+                Back we go. The dog can have that one.
+                """,
+            .idle: """
+                {player} said "just now". So, Thursday then.
+                The meat's getting cold, {player}.
+                {player}, I've lit fires faster with wet wood.
+                Hello? {player}? Did your prepaid run out?
                 """,
         ],
     ]

@@ -255,6 +255,83 @@ def creak(d, low, high):
     return fftconvolve(hits, box)[: len(phase)] * np.sin(np.pi * secs(d) / d) ** 0.5
 
 
+def wahwah(freqs, d):
+    """A guitar chord through a foot pedal: wacka."""
+    x = sum(pluck(f, d, .3) for f in freqs) / len(freqs)
+    return sweep(x, [(0, 500), (d * .35, 2400), (d, 600)], 1.8) * 2
+
+
+def bongo(freq, d=.22):
+    return ring(d, [(freq, 1, .1), (freq * 1.55, .5, .06), (freq * 2.3, .25, .035)], .5)
+
+
+def sitar(freq, d, bend=1.0):
+    """A plucked string that buzzes against its bridge, over a drone."""
+    x = pluck(freq, d, .1)
+    t = secs(d)
+    x = np.tanh(4 * x) * .4 + .3 * harmonics(curve(d, (0, freq * bend), (.12, freq), (d, freq)), lambda k: np.exp(-t * (1 + k * .5)) / k ** .5, 24)
+    return x * np.exp(-t / (d * .5)) + .15 * pluck(freq / 2, d, .2)
+
+
+def vibes(freq, d):
+    t = secs(d)
+    return ring(d, [(freq, 1, d * .5), (freq * 4, .35, d * .2), (freq * 10, .08, .05)], .1) * (1 + .25 * np.sin(2 * np.pi * 5.5 * t))
+
+
+def kettle(d):
+    """Comes to the boil, then clicks off."""
+    t = secs(d)
+    f = curve(d, (0, 900), (d * .7, 2350), (d, 2450)) * (1 + .006 * np.sin(2 * np.pi * 9 * t))
+    whistle = np.sin(2 * np.pi * np.cumsum(f) / SR) + .4 * np.sin(2 * np.pi * np.cumsum(f * 1.26) / SR)
+    return (whistle * .6 + sweep(noise(d), [(0, 600), (d, 3500)], 1.8) * .7) * curve(d, (0, 0), (d * .75, 1), (d - .05, 1), (d, 0))
+
+
+def drip(freq):
+    d = .12
+    t = secs(d)
+    return np.sin(2 * np.pi * np.cumsum(freq * (1 + 4 * t)) / SR) * np.exp(-t / .03)
+
+
+def vuvuzela(freq, d):
+    """One stubborn note from a metre of plastic."""
+    t = secs(d)
+    f = freq * curve(d, (0, .8), (.07, 1), (d * .85, 1), (d, .88)) * (1 + .006 * np.sin(2 * np.pi * 6 * t) + .1 * uniform_filter1d(noise(d), 1200))
+    x = harmonics(f, lambda k: 1 / k ** .45, 28)
+    return np.tanh(1.5 * filt(x, "band", (300, 3200), 1)) * curve(d, (0, 0), (.05, 1), (d - .08, .9), (d, 0))
+
+
+def sizzle(d):
+    """Meat meets grid: hiss, spit and crackle."""
+    hiss = filt(noise(d), "high", 3500) * (.5 + 8 * np.abs(uniform_filter1d(noise(d), 900)))
+    spits = [(rng.uniform(0, d - .03), rng.uniform(.3, 1), filt(noise(.02), "band", (1500, 6000), 1) * np.exp(-secs(.02) / .003)) for _ in range(int(d * 45))]
+    return (hiss + place(d, *spits)) * curve(d, (0, 0), (.02, 1), (d * .3, .6), (d, 0))
+
+
+def drum(freq, d=.4):
+    """A big hide drum, hit by hand."""
+    t = secs(d)
+    f = freq * (1 + .5 * np.exp(-t / .02))
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / (d * .3)) + .5 * ring(d, [(freq * 2.1, 1, .07), (freq * 3.4, .6, .04)]) + .3 * filt(noise(d), "band", (400, 2500)) * np.exp(-t / .008)
+
+
+def marimba(freq, d=.5):
+    return ring(d, [(freq, 1, .16), (freq * 3.9, .4, .05), (freq * 9.2, .15, .02)], .3)
+
+
+def hadeda(d):
+    """The ibis that wakes the whole suburb: a harsh, falling HAA."""
+    f = 560 * curve(d, (0, .8), (d * .2, 1.2), (d, .75))
+    x = harmonics(f, lambda k: 1 / k ** .3, 26) + .3 * noise(d)
+    return fade(np.tanh(1.6 * sum(g * filt(x, "band", (c * .82, c * 1.2), 1) for c, g in ((1150, 1), (2100, .8), (3300, .3))) / np.abs(x).max() * 3), .01, .05)
+
+
+def whistle(d):
+    """A referee's pea whistle."""
+    t = secs(d)
+    f = 2850 + 130 * np.sign(np.sin(2 * np.pi * 34 * t))
+    return (np.sin(2 * np.pi * np.cumsum(f) / SR) * (.65 + .35 * np.sin(2 * np.pi * 34 * t)) + .1 * filt(noise(d), "band", (2000, 6000))) * curve(d, (0, 0), (.015, 1), (d - .03, 1), (d, 0))
+
+
 # --- rooms and finishing ---
 
 def room(x, size, wet, bright=5000, early=0.012):
@@ -321,6 +398,9 @@ PUB = dict(size=0.45, wet=0.3, bright=4500)
 NEON = dict(size=1.0, wet=0.28, bright=9000, early=0.02)
 DECK = dict(size=0.7, wet=0.25, bright=3500, early=0.03)
 CRYPT = dict(size=2.3, wet=0.55, bright=3800, early=0.03)
+LOUNGE = dict(size=0.6, wet=0.3, bright=6500)
+FLAT = dict(size=0.3, wet=0.2, bright=4000)
+VELD = dict(size=0.9, wet=0.16, bright=3500, early=0.04)
 C, D, E, F, G, A, B = 60, 62, 64, 65, 67, 69, 71
 
 
@@ -416,6 +496,53 @@ SOUNDS = {
     "haunted_quack": lambda: room(place(.8, *[(i * .15, 1 - i * .12, voice(p * curve(.12, (0, 1.2), (.12, .85)), .12, "a", .3) * np.sin(np.pi * secs(.12) / .12)) for i, p in enumerate((460, 430, 395, 360))]), **{**CRYPT, "size": 1.3, "wet": .35}),
     "haunted_doom": lambda: room(place(2.6, (0, 1, bell(147, 2.4, .7)), (0, .6, boom(1.0, 130, 50, crack=.2)), (.75, .9, bell(139, 1.8, .7))), **CRYPT),
     "haunted_pop": lambda: room(ring(.2, [(720, 1, .07), (1130, .6, .05), (1890, .4, .03)], .3), **{**CRYPT, "size": .9, "wet": .3}),
+
+    # Velvet Underlair: bongos, wah guitar, vibraphone, sitar and very eager brass.
+    "spy_thunk": lambda: room(place(.35, (0, 1, dart(.9, .7, 1.1)), (0, .5, bongo(330))), **LOUNGE),
+    "spy_thunk2": lambda: room(place(.35, (0, 1, dart(1.0, .6, 1.0)), (0, .5, bongo(260))), **LOUNGE),
+    "spy_thunk3": lambda: room(place(.35, (0, 1, dart(.8, .8, 1.2)), (0, .5, bongo(410))), **LOUNGE),
+    "spy_boing": lambda: room(sitar(midi(50), .9, 1.35), **LOUNGE),
+    "spy_zap": lambda: room(place(.7, (0, .9, wahwah([midi(n) for n in (57, 64, 67, 72)], .22)), (.16, 1, wahwah([midi(n) for n in (59, 66, 69, 74)], .35))), **LOUNGE),
+    "spy_ding": lambda: room(place(1.6, *[(i * .08, .8, vibes(midi(n), 1.2)) for i, n in enumerate((67, 71, 74, 78, 81))]), **LOUNGE),
+    "spy_trombone": lambda: room(place(2.2, (0, 1, wah(midi(62), .28, midi(60))), (.34, 1, wah(midi(59), .28, midi(57))), (.7, 1.1, wah(midi(56), 1.2, midi(47))), (.7, .4, bongo(200)), (.95, .4, bongo(170))), **LOUNGE),
+    "spy_groan": lambda: room(place(1.6, (0, 1, crowd(1.4, 12, "groan")), (.1, .4, sitar(midi(45), 1.3, 1.12))), **LOUNGE),
+    "spy_fanfare": lambda: room(place(3.5, (0, 1.2, tune([((57, 64, 69), .14), ((60, 67, 72), .28), ((57, 64, 69), .14), ((62, 69, 74), .28), ((63, 70, 75), .14), ((64, 71, 76), .9)], horns, .8)),
+                                      *[(i * .14, .45, bongo(rng.choice([260, 330, 410]))) for i in range(13)], (1.0, .8, wahwah([midi(n) for n in (52, 59, 64, 67)], .5)), (1.0, .8, crowd(2.2, 20, "cheer"))), **LOUNGE),
+    "spy_airhorn": lambda: room(place(2.6, (0, 1.2, horns([midi(n) for n in (59, 65, 69, 74)], .16)), (.24, 1.4, horns([midi(n) for n in (60, 66, 70, 75, 80)], .95)), (.24, .7, boom(.8, 170, 60, crack=.6)), (.6, .9, crowd(1.8, 20, "cheer"))), **LOUNGE),
+    "spy_quack": lambda: room(place(.6, (0, 1, wah(midi(72), .15)), (.18, 1, wah(midi(66), .28, midi(61)))), **LOUNGE),
+    "spy_doom": lambda: room(place(2.4, *[(at, .9, horns([midi(n), midi(n + 7)], .2)) for at, n in ((0, 45), (.26, 46), (.52, 47), (.78, 48))], (1.08, 1.3, horns([midi(n) for n in (41, 47, 52, 56)], 1.0)), (1.08, .7, boom(1.1, 160, 50, crack=.3))), **LOUNGE),
+    "spy_pop": lambda: room(bongo(520, .12), **LOUNGE),
+
+    # Drizzle Court: a small flat with a kettle, a doorbell, a dripping tap and very few guests.
+    "brit_thunk": lambda: room(dart(.8, .8, 1.15), **FLAT),
+    "brit_thunk2": lambda: room(dart(.9, .7, 1.05), **FLAT),
+    "brit_thunk3": lambda: room(dart(.7, .9, 1.3), **FLAT),
+    "brit_boing": lambda: room(place(.9, (0, 1, drip(640)), (.24, .8, drip(820)), (.44, .9, drip(560)), (0, .4, dart(.6, .2, 1.4))), **FLAT),
+    "brit_zap": lambda: room(place(.6, (0, 1, ring(.5, [(2480, 1, .16), (4130, .6, .1), (6350, .3, .05)], .1)), (.09, .7, ring(.4, [(2610, 1, .12), (4390, .5, .08)], .1))), **FLAT),
+    "brit_ding": lambda: room(place(1.7, (0, 1, vibes(midi(76), 1.0)), (.42, 1, vibes(midi(72), 1.25))), **FLAT),
+    "brit_trombone": lambda: room(place(2.1, *[(at, 1, squeezebox([midi(n)], d) * curve(d, (0, 1), (d, .7))) for at, n, d in ((0, 64, .3), (.36, 63, .3), (.72, 62, .3))], (1.08, 1.1, squeezebox([midi(61), midi(55)], .9)), (1.95, .8, drip(600))), **FLAT),
+    "brit_groan": lambda: room(crowd(1.4, 4, "groan"), **FLAT),
+    "brit_fanfare": lambda: room(place(3.2, (0, 1.2, tune([((67, 72), .2), ((67, 72), .1), ((72, 76), .3), ((71, 74), .15), ((72, 76), .15), ((74, 79), .7)], squeezebox)), (1.0, .7, claps(2.0, 5)), (1.0, .7, crowd(1.4, 4, "cheer"))), **FLAT),
+    "brit_airhorn": lambda: room(place(2.6, (0, 1.2, kettle(1.4)), (1.4, 1, dart(.5, 1.4, 1.6)), (1.25, 1, crowd(1.3, 6, "cheer")), (1.3, .5, claps(1.2, 6))), **FLAT),
+    "brit_quack": lambda: room(place(.8, *[(at, 1, voice(p * curve(l, (0, 1.05), (l, .9)), l, "e", .35) * np.sin(np.pi * secs(l) / l) ** .5) for at, p, l in ((0, 170, .13), (.24, 150, .2))]), **FLAT),     # ahem
+    "brit_doom": lambda: room(place(2.4, *[(at, 1, saws([98, 98.7], .42, .004, 3) * curve(.42, (0, 0), (.01, 1), (.4, 1), (.42, 0))) for at in (0, .55)], (1.15, .8, ring(.9, [(196, 1, .4), (311, .7, .3), (523, .4, .2)], .4)), (1.15, .6, dart(1.5, .2, .6))), **FLAT),
+    "brit_pop": lambda: room(place(.12, (0, 1, dart(.2, 1.4, 2.0)[: int(SR * .1)])), **FLAT),
+
+    # Bok Braai: hide drums, marimba, meat on the fire, a vuvuzela and a stadium's worth of neighbours.
+    "braai_thunk": lambda: room(place(.4, (0, 1, dart(1.1, .6, .9)), (0, .5, drum(180, .3))), **VELD),
+    "braai_thunk2": lambda: room(place(.4, (0, 1, dart(1.2, .5, .8)), (0, .5, drum(150, .3))), **VELD),
+    "braai_thunk3": lambda: room(place(.4, (0, 1, dart(1.0, .7, 1.0)), (0, .5, drum(215, .3))), **VELD),
+    "braai_boing": lambda: room(sizzle(.8), **VELD),
+    "braai_zap": lambda: room(place(.7, *[(i * .06, .9, marimba(midi(n))) for i, n in enumerate((67, 70, 74, 79))]), **VELD),
+    "braai_ding": lambda: room(place(1.6, *[(i * .11, 1, marimba(midi(n), .7)) for i, n in enumerate((72, 76, 79, 84))], (.33, .6, marimba(midi(76), .7)), (.05, .1, sizzle(1.2))), **VELD),
+    "braai_trombone": lambda: room(place(2.0, (0, 1.1, vuvuzela(curve(1.7, (0, 233), (.6, 220), (1.7, 105)), 1.7))), **VELD),
+    "braai_groan": lambda: room(crowd(1.7, 34, "groan"), **VELD),
+    "braai_fanfare": lambda: room(place(3.6, *[(i * .15, .8, drum(f)) for i, f in enumerate((120, 180, 180, 120, 180, 215, 120, 180))], (0, 1, tune([((67, 72), .15), ((67, 72), .15), ((70, 74), .15), ((72, 76), .3), ((70, 74), .15), ((72, 76, 79), .8)], lambda fs, d: sum(marimba(f, max(d, .5)) for f in fs))),
+                                        (1.0, 1.2, crowd(2.5, 34, "cheer")), (1.1, .4, vuvuzela(233, 1.6)), (1.0, .9, claps(2.4, 30))), **VELD),
+    "braai_airhorn": lambda: room(place(3.0, (0, 1.2, vuvuzela(233, 1.5)), (.12, .8, vuvuzela(239, 1.5)), (.3, .7, vuvuzela(228, 1.5)), (.7, 1.2, crowd(2.2, 34, "cheer")), (.7, .8, drum(110))), **VELD),
+    "braai_quack": lambda: room(place(1.0, (0, 1, hadeda(.2)), (.25, .9, hadeda(.2)), (.5, 1, hadeda(.36))), **VELD),
+    "braai_doom": lambda: room(place(2.4, (0, .8, whistle(.22)), (.3, .9, whistle(.7)), (1.0, 1.3, drum(90, .9)), (1.05, 1, crowd(1.3, 26, "ooh"))), **VELD),
+    "braai_pop": lambda: room(marimba(midi(84), .15), **VELD),
 }
 QUIET = {"thunk": -12, "pop": -15, "zap": -10, "boing": -9}     # the ones heard all night sit under the big moments
 

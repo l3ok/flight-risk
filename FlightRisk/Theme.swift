@@ -3,7 +3,7 @@ import CoreText
 import SwiftUI
 import UIKit
 
-enum CardStyle { case sticker, neon, parchment, tombstone }
+enum CardStyle { case sticker, neon, parchment, tombstone, groovy, ticket, plank }
 
 /// What a card or button is for; each theme picks the colour.
 enum Tone { case plain, primary, go, danger, info, muted }
@@ -60,6 +60,9 @@ struct Theme: Identifiable {
         case .robot: return ("am_michael", 1.05)
         case .pirate: return ("bm_fable", 0.95)
         case .ghost: return ("bf_emma", 0.9)
+        case .spy: return ("bm_lewis", 1.05)
+        case .brit: return ("bm_daniel", 1)
+        case .braai: return ("bf_isabella", 1)      // Kokoro has no South African voice
         }
     }
     let confetti: [String]
@@ -95,7 +98,7 @@ struct Theme: Identifiable {
 
     static func named(_ id: String) -> Theme { all.first { $0.id == id } ?? pub }
 
-    static let all = [pub, neon, pirate, haunted]
+    static let all = [pub, neon, pirate, haunted, spy, brit, braai]
 
     private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r, green: g, blue: b) }
 
@@ -138,6 +141,36 @@ struct Theme: Identifiable {
         titleFont: "creepster", titleScale: 1.05, design: .serif, accentCode: "en-AU", pitch: 1.15, rate: 0.43, confetti: ["🦇", "🕯️", "💀", "🕸️"],
         stamps: [.bust: "DEAD BUST!", .maximum: "UNHOLY 180!", .bullseye: "THROUGH THE HEART!", .shanghai: "THE FULL CURSE!",
                  .eliminated: "BURIED!", .halved: "SLICED!", .threeMisses: "R.I.P.", .missedCheckout: "DEAD CLOSE!"])
+
+    static let spy = Theme(
+        id: "spy", name: "Velvet Underlair", host: "Agent Dash Velour", narrator: .spy, style: .groovy,
+        ink: rgb(0.16, 0.04, 0.22), cream: rgb(1.0, 0.95, 0.85), plum: rgb(0.40, 0.09, 0.42),
+        tomato: rgb(1.0, 0.42, 0.64), mint: rgb(0.72, 0.88, 0.25), sun: rgb(1.0, 0.70, 0.18), sky: rgb(0.28, 0.84, 0.82),
+        boardDark: rgb(0.24, 0.07, 0.32), boardLight: rgb(1.0, 0.90, 0.70),
+        panelTop: rgb(0.40, 0.11, 0.43), panelBottom: rgb(0.25, 0.06, 0.30), edge: rgb(1.0, 0.55, 0.30), panelText: rgb(1.0, 0.95, 0.85),
+        titleFont: "shrikhand", titleScale: 0.95, design: .rounded, accentCode: "en-GB", pitch: 1.12, rate: 0.47, confetti: ["🌼", "🪩", "💋", "🍸"],
+        stamps: [.bust: "COVER BLOWN!", .maximum: "OUTTA SIGHT 180!", .bullseye: "GROOVY BULL!", .shanghai: "SHANGHAI, DARLING!",
+                 .eliminated: "TRAPDOOR!", .halved: "DOUBLE-CROSSED!", .threeMisses: "BUMMER!", .missedCheckout: "WRONG WIRE!"])
+
+    static let brit = Theme(
+        id: "brit", name: "Drizzle Court", host: "Clive", narrator: .brit, style: .ticket,
+        ink: rgb(0.06, 0.09, 0.18), cream: rgb(0.96, 0.95, 0.89), plum: rgb(0.20, 0.25, 0.36),
+        tomato: rgb(0.94, 0.42, 0.40), mint: rgb(0.55, 0.80, 0.69), sun: rgb(0.98, 0.81, 0.44), sky: rgb(0.62, 0.78, 0.92),
+        boardDark: rgb(0.12, 0.15, 0.25), boardLight: rgb(0.93, 0.90, 0.79),
+        panelTop: rgb(0.21, 0.27, 0.40), panelBottom: rgb(0.12, 0.16, 0.26), edge: rgb(0.80, 0.18, 0.21), panelText: rgb(0.96, 0.95, 0.89),
+        titleFont: "alfaslabone", titleScale: 0.82, design: .default, accentCode: "en-GB", pitch: 0.92, rate: 0.52, confetti: ["☕️", "👔", "☔️", "🍪"],
+        stamps: [.bust: "OH GOD. BUST.", .maximum: "180! STEADY ON!", .bullseye: "BULL! SORRY!", .shanghai: "SHANGHAI! BLIMEY!",
+                 .eliminated: "BYE. BYE. BYE.", .halved: "SERVICE CHARGE!", .threeMisses: "MORTIFYING!", .missedCheckout: "TYPICAL."])
+
+    static let braai = Theme(
+        id: "braai", name: "Bok Braai", host: "Tannie Tongs", narrator: .braai, style: .plank,
+        ink: rgb(0.06, 0.09, 0.05), cream: rgb(1.0, 0.95, 0.83), plum: rgb(0.03, 0.25, 0.17),
+        tomato: rgb(0.97, 0.47, 0.30), mint: rgb(0.45, 0.79, 0.42), sun: rgb(1.0, 0.77, 0.18), sky: rgb(0.52, 0.80, 0.92),
+        boardDark: rgb(0.04, 0.20, 0.13), boardLight: rgb(0.96, 0.87, 0.64),
+        panelTop: rgb(0.03, 0.33, 0.22), panelBottom: rgb(0.02, 0.19, 0.13), edge: rgb(0.90, 0.68, 0.16), panelText: rgb(1.0, 0.95, 0.83),
+        titleFont: "boogaloo", titleScale: 1.1, design: .rounded, accentCode: "en-ZA", pitch: 0.95, rate: 0.5, confetti: ["🏉", "🔥", "🥩", "🇿🇦"],
+        stamps: [.bust: "BURNT!", .maximum: "180! LEKKER!", .bullseye: "OVER THE POSTS!", .shanghai: "SHANGHAI, BRU!",
+                 .eliminated: "RED CARD!", .halved: "TAXED!", .threeMisses: "LOAD SHEDDING!", .missedCheckout: "EISH!"])
 }
 
 private struct ThemeKey: EnvironmentKey {
@@ -158,7 +191,8 @@ extension View {
     }
 }
 
-/// The outline of a card: a chunky sticker, a clipped neon panel, torn parchment or a headstone.
+/// The outline of a card: a chunky sticker, a clipped neon panel, torn parchment, a headstone, a pebble of groovy
+/// plastic, a bus ticket or a sawn plank.
 struct CardShape: Shape {
     let style: CardStyle
 
@@ -214,6 +248,34 @@ struct CardShape: Shape {
             p.addQuadCurve(to: CGPoint(x: r.maxX - low, y: r.maxY), control: CGPoint(x: r.maxX, y: r.maxY))
             p.addLine(to: CGPoint(x: r.minX + low, y: r.maxY))
             p.addQuadCurve(to: CGPoint(x: r.minX, y: r.maxY - low), control: CGPoint(x: r.minX, y: r.maxY))
+            p.closeSubpath()
+            return p
+        case .groovy:
+            return Path(roundedRect: r, cornerRadius: min(28, r.height / 2, r.width / 2))
+        case .ticket:       // a bite out of each corner
+            let c: CGFloat = min(11, r.height / 4)
+            var p = Path()
+            p.move(to: CGPoint(x: r.minX + c, y: r.minY))
+            p.addLine(to: CGPoint(x: r.maxX - c, y: r.minY))
+            p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.minY + c), control: CGPoint(x: r.maxX - c, y: r.minY + c))
+            p.addLine(to: CGPoint(x: r.maxX, y: r.maxY - c))
+            p.addQuadCurve(to: CGPoint(x: r.maxX - c, y: r.maxY), control: CGPoint(x: r.maxX - c, y: r.maxY - c))
+            p.addLine(to: CGPoint(x: r.minX + c, y: r.maxY))
+            p.addQuadCurve(to: CGPoint(x: r.minX, y: r.maxY - c), control: CGPoint(x: r.minX + c, y: r.maxY - c))
+            p.addLine(to: CGPoint(x: r.minX, y: r.minY + c))
+            p.addQuadCurve(to: CGPoint(x: r.minX + c, y: r.minY), control: CGPoint(x: r.minX + c, y: r.minY + c))
+            p.closeSubpath()
+            return p
+        case .plank:        // nobody's saw is that straight
+            var p = Path()
+            p.move(to: CGPoint(x: r.minX + 5, y: r.minY + 3))
+            p.addLine(to: CGPoint(x: r.midX, y: r.minY))
+            p.addLine(to: CGPoint(x: r.maxX - 3, y: r.minY + 2))
+            p.addLine(to: CGPoint(x: r.maxX, y: r.midY))
+            p.addLine(to: CGPoint(x: r.maxX - 6, y: r.maxY))
+            p.addLine(to: CGPoint(x: r.midX, y: r.maxY - 2))
+            p.addLine(to: CGPoint(x: r.minX + 2, y: r.maxY))
+            p.addLine(to: CGPoint(x: r.minX, y: r.midY))
             p.closeSubpath()
             return p
         }

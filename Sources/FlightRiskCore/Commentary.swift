@@ -13,7 +13,7 @@ public struct SeededGenerator: RandomNumberGenerator, Sendable {
 
 /// Who is doing the heckling. Each theme brings its own.
 public enum Narrator: String, CaseIterable, Sendable {
-    case gerald, robot, pirate, ghost
+    case gerald, robot, pirate, ghost, spy, brit, braai
 }
 
 /// Things worth saying that aren't caused by a dart.
