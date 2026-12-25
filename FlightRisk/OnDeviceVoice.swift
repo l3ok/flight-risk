@@ -79,7 +79,11 @@ final class OnDeviceVoice {
     private func started() async throws -> KokoroAneManager {
         if let manager { return manager }
         // The full-precision vocoder is only for passages over 16 seconds; no heckle is that long.
-        let m = KokoroAneManager(directory: folder, vocoderPrecision: .float16)
+        // Getting the vocoder ready for the Neural Engine takes more memory than a 3 GB iPad allows an app (1,850 MB), and
+        // iOS then closes it. The CPU needs far less.
+        var units = KokoroAneComputeUnits.default
+        units.vocoder = .cpuOnly
+        let m = KokoroAneManager(directory: folder, computeUnits: units, vocoderPrecision: .float16)
         try await m.initialize()
         manager = m
         return m
@@ -113,6 +117,8 @@ final class OnDeviceVoice {
     }
 
     static let crashNews = "The app closed while Kokoro was working, so it's been stopped. If you closed it yourself, just try again. If it keeps happening, Kokoro doesn't get on with this version of iOS: use another voice."
+
+    static let setupCrashNews = "The app closed while Kokoro was being set up. If you closed it yourself, just try again. If it keeps happening, this device can't run Kokoro: use another voice."
 
     /// Levels a line out like the Kokoro server does, and squeezes it to about a tenth of the size.
     nonisolated static func pack(_ samples: [Float], rate: Double) throws -> Data {

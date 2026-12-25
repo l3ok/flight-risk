@@ -87,10 +87,14 @@ struct VoiceSections: View {
                 }
             }
         } else if !booth.installed {
+            if booth.crashed {
+                Text(OnDeviceVoice.setupCrashNews).font(.subheadline.weight(.bold)).foregroundStyle(theme.sun)
+            }
             HStack {
-                Text("Needs a one-off download of about 120 MB")
+                Text(booth.crashed ? "Setup didn't finish" : "Needs a one-off download of about 120 MB")
                 Spacer()
-                textButton("Download") { booth.install() }.accessibilityIdentifier("device-download")
+                textButton(booth.crashed ? "Try again" : "Download") { booth.forgive(); booth.install() }
+                    .accessibilityIdentifier("device-download")
             }
         } else {
             if booth.crashed {
