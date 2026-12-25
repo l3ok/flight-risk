@@ -47,6 +47,7 @@ final class AppModel: ObservableObject {
     let booth: VoiceBooth
     /// Counts spoken lines, so one that arrives late can tell it's been overtaken.
     private var turnToTalk = 0
+    private var settingsOpen = false
     private let file: URL
 
     init() {
@@ -65,6 +66,7 @@ final class AppModel: ObservableObject {
         quip = teller.line(.greeting, narrator: Theme.named(id).narrator,
                            gentle: UserDefaults.standard.bool(forKey: "gentle"))
         setLevels()
+        booth.arrived = { [weak self] in self?.prepareVoices() }
         prepareVoices()
     }
 
@@ -164,15 +166,19 @@ final class AppModel: ObservableObject {
     }
 
     /// Recording waits until the settings are closed, so trying out voices doesn't start a batch for each.
-    func settingsOpened() { booth.pause() }
+    func settingsOpened() {
+        settingsOpen = true
+        booth.pause()
+    }
 
     func settingsClosed() {
+        settingsOpen = false
         hush()
         prepareVoices()
     }
 
     func prepareVoices() {
-        guard voiceOn else { return booth.pause() }
+        guard voiceOn, !settingsOpen else { return booth.pause() }
         booth.prepare(for: save.roster.map(\.name), theme: theme, gentle: gentle)
     }
 

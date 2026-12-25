@@ -38,6 +38,8 @@ final class VoiceBooth: ObservableObject {
     private let device: OnDeviceVoice
     private var installing: Task<Void, Never>?
     private var onScreen = true
+    /// Called once the on-device model is ready to work.
+    var arrived: () -> Void = {}
     private let elevenBase: URL
     private var running: [String: Task<Void, Never>] = [:]
     private var batch: Task<Void, Never>?
@@ -189,6 +191,7 @@ final class VoiceBooth: ObservableObject {
             download = nil
             installed = device.installed
             if engine == .device { connect() }
+            if installed { arrived() }
         }
     }
 
