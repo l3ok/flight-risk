@@ -52,14 +52,14 @@ private struct Champion: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.3)
             Text(winners.map { match.players[$0].name }.joined(separator: " & "))
-                .font(theme.title(size))
+                .titleFont(size, theme)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.4)
                 .foregroundStyle(theme.sun)
                 .shadow(color: theme.tomato, radius: 0, x: 0, y: 4)
             Text(winners.count > 1 ? "IT'S A DRAW" : "WINS IT")
-                .font(theme.title(size * 0.45))
+                .titleFont(size * 0.45, theme)
                 .accessibilityIdentifier("winner")
         }
         .scaleEffect(landed || reduceMotion ? 1 : 0.3)
@@ -100,7 +100,7 @@ private struct Standings: View {
     private func row(place: Int, seat: Int) -> some View {
         let won = place == 1
         return HStack(spacing: 12) {
-            Text(String(place)).font(theme.title(28)).frame(width: 32)
+            Text(String(place)).titleFont(28, theme).frame(width: 32)
             Text(match.players[seat].avatar).font(.system(size: 30))
             Text(match.players[seat].name).font(.title3.weight(.heavy)).lineLimit(1).minimumScaleFactor(0.6)
             Spacer()

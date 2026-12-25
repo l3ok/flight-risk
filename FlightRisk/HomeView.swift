@@ -76,7 +76,7 @@ private struct Logo: View {
 
     var body: some View {
         Text("FLIGHT\nRISK")
-            .font(theme.title(size))
+            .titleFont(size, theme)
             .lineLimit(2)
             .minimumScaleFactor(0.5)
             .foregroundStyle(theme.sun)
@@ -143,7 +143,7 @@ private struct ThemeCard: View {
             }
             .overlay(alignment: .bottomLeading) {
                 Text(theme.name)
-                    .font(theme.title(18))
+                    .titleFont(18, theme)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .foregroundStyle(Color.white)
@@ -187,7 +187,7 @@ private struct SheetHeading: View {
 
     init(_ text: String) { self.text = text }
 
-    var body: some View { Text(text).font(theme.title(20)).foregroundStyle(theme.sun).textCase(nil) }
+    var body: some View { Text(text).titleFont(20, theme).foregroundStyle(theme.sun).textCase(nil) }
 }
 
 struct SettingsView: View {
@@ -312,7 +312,7 @@ private struct GameRecords: View {
                     Image(uiImage: art).resizable().scaledToFit().frame(width: 44, height: 44)
                 }
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(kind.title).font(theme.title(23)).foregroundStyle(theme.accent)
+                    Text(kind.title).titleFont(23, theme).foregroundStyle(theme.accent)
                     Text(kind.isRace ? "Fewest darts to win" : "Highest score").font(.caption.weight(.bold)).opacity(0.75)
                 }
             }

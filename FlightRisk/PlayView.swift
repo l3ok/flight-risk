@@ -135,7 +135,7 @@ private struct TopBar: View {
                 .accessibilityIdentifier("menu")
             Spacer()
             VStack(spacing: 0) {
-                Text(match.config.kind.title).font(theme.title(25)).lineLimit(1).minimumScaleFactor(0.5)
+                Text(match.config.kind.title).titleFont(25, theme).lineLimit(1).minimumScaleFactor(0.5)
                 Text(round).font(.footnote.weight(.bold)).opacity(0.85)
             }
             .shadow(color: .black.opacity(0.6), radius: 3)
@@ -179,7 +179,7 @@ private struct TurnBanner: View {
 
     var body: some View {
         Text("\(player.avatar) \(player.name), you're up")
-            .font(theme.title(30))
+            .titleFont(30, theme)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             .foregroundStyle(theme.ink)
@@ -261,7 +261,7 @@ private struct DartSlot: View {
         ZStack {
             if let label {
                 shape.fill(theme.sun)
-                Text(label).font(theme.title(22)).foregroundStyle(theme.ink).lineLimit(1).minimumScaleFactor(0.5)
+                Text(label).titleFont(22, theme).foregroundStyle(theme.ink).lineLimit(1).minimumScaleFactor(0.5)
             } else {
                 shape.stroke(theme.panelText.opacity(0.4), style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
             }
@@ -282,7 +282,7 @@ private struct HeroCard: View {
         VStack(spacing: 6) {
             HStack(spacing: 10) {
                 Text(match.players[i].avatar).font(.system(size: 32))
-                Text(match.players[i].name).font(theme.title(28)).lineLimit(1).minimumScaleFactor(0.5)
+                Text(match.players[i].name).titleFont(28, theme).lineLimit(1).minimumScaleFactor(0.5)
                 Spacer()
                 Text(match.detail(i)).font(.subheadline.weight(.bold)).lineLimit(1).opacity(0.85)
             }
@@ -440,7 +440,7 @@ private struct CricketHeading: View {
     var body: some View {
         let dead = match.state.players.allSatisfy { $0.marks[number, default: 0] >= 3 }
         Text(number == 25 ? "B" : String(number))
-            .font(theme.title(size))
+            .titleFont(size, theme)
             .lineLimit(1)
             .fixedSize()
             .strikethrough(dead, color: theme.accent)
@@ -488,7 +488,7 @@ private struct CricketRow: View {
         VStack(spacing: 2) {
             HStack(spacing: 8) {
                 Text(match.players[seat].avatar).font(.system(size: 24))
-                Text(match.players[seat].name).font(theme.title(24)).lineLimit(1).minimumScaleFactor(0.5)
+                Text(match.players[seat].name).titleFont(24, theme).lineLimit(1).minimumScaleFactor(0.5)
                 Spacer()
                 ScoreText(value: String(me.score), size: 40)
                     .layoutPriority(1)      // "152" once wrapped onto two lines here

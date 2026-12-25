@@ -24,7 +24,7 @@ struct SetupView: View {
                     .buttonStyle(GhostButtonStyle(width: 50, height: 44))
                     .accessibilityLabel("Back")
                 Spacer()
-                Text("New game").font(theme.title(30)).foregroundStyle(theme.sun).shadow(color: .black.opacity(0.6), radius: 3)
+                Text("New game").titleFont(30, theme).foregroundStyle(theme.sun).shadow(color: .black.opacity(0.6), radius: 3)
                 Spacer()
                 Color.clear.frame(width: 50, height: 44)
             }
@@ -119,7 +119,7 @@ struct SetupView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Who's throwing?").font(theme.title(27))
+                    Text("Who's throwing?").titleFont(27, theme)
                     Text(model.save.roster.isEmpty ? "Nobody yet. Add your first victim."
                          : editing ? "Tap someone to rename or delete them." : "Tap in throwing order.")
                         .font(.footnote.weight(.semibold))
@@ -181,7 +181,7 @@ private struct Token: View {
                 .overlay(alignment: .topTrailing) {
                     if editing || seat != nil {
                         badge
-                            .font(theme.title(19))
+                            .titleFont(19, theme)
                             .foregroundStyle(theme.ink)
                             .frame(width: 32, height: 32)
                             .background(Circle().fill(theme.sun))
@@ -242,7 +242,7 @@ private struct GameTile: View {
     private var content: some View {
         VStack(spacing: 2) {
             icon.frame(height: 66)
-            Text(kind == .clock ? "The Clock" : kind.title).font(theme.title(18)).lineLimit(1).minimumScaleFactor(0.5)
+            Text(kind == .clock ? "The Clock" : kind.title).titleFont(18, theme).lineLimit(1).minimumScaleFactor(0.5)
         }
         .padding(6)
         .frame(maxWidth: .infinity)
@@ -266,7 +266,7 @@ private struct GameDetail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(config.kind.title).font(theme.title(28)).foregroundStyle(theme.accent)
+            Text(config.kind.title).titleFont(28, theme).foregroundStyle(theme.accent)
             Text(config.kind.tagline).font(.headline)
             Text(config.kind.rules)
                 .font(.subheadline)

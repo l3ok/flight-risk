@@ -8,8 +8,7 @@ enum CardStyle { case sticker, neon, parchment, tombstone }
 /// What a card or button is for; each theme picks the colour.
 enum Tone { case plain, primary, go, danger, info, muted }
 
-/// The bundled display fonts, read straight from their files. Looking them up by family or face name
-/// after registering them doesn't work reliably on iOS.
+/// The bundled display fonts, read straight from their files.
 enum Fonts {
     private static let made = NSCache<NSString, CTFont>()
 
@@ -140,6 +139,13 @@ extension EnvironmentValues {
     var theme: Theme {
         get { self[ThemeKey.self] }
         set { self[ThemeKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// The theme's display lettering. The app-wide `fontDesign` would swap it for a system font, so that's lifted here.
+    func titleFont(_ size: CGFloat, _ theme: Theme) -> some View {
+        font(theme.title(size)).fontDesign(nil)
     }
 }
 
@@ -276,7 +282,7 @@ struct BigButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(theme.title(height * 0.42))
+            .titleFont(height * 0.42, theme)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             .padding(.horizontal, 12)
@@ -323,7 +329,7 @@ struct Chip: View {
     var body: some View {
         Button(action: action) {
             Text(label)
-                .font(theme.title(19))
+                .titleFont(19, theme)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .foregroundStyle(on ? theme.ink : theme.panelText.opacity(0.75))
@@ -348,7 +354,7 @@ struct Counter: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(label).font(theme.title(20))
+            Text(label).titleFont(20, theme)
             Spacer()
             step("minus", by: -1)
             Text(String(value))

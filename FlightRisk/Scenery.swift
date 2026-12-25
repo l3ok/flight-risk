@@ -92,7 +92,7 @@ struct Stamp: View {
 
     var body: some View {
         Text(text)
-            .font(theme.title(56))
+            .titleFont(56, theme)
             .multilineTextAlignment(.center)
             .lineLimit(2)
             .minimumScaleFactor(0.5)

@@ -80,8 +80,8 @@ struct BoardView: View {
             let g = BoardGeometry(CGSize(width: side, height: side))
             ZStack {
                 ZStack {
-                    BoardFace()
-                    AimLayer(aims: match.state.aims, whole: match.state.aimsAtWholeNumbers)
+                    BoardFace().fontDesign(nil)     // or the numbers lose the theme's lettering
+                    AimLayer(aims: match.state.aims, whole: match.state.aimsAtWholeNumbers).fontDesign(nil)
                     ForEach(pins) { pin in
                         DartPin(unit: g.unit, slot: pin.slot).position(g.point(pin.x, pin.y))
                     }
@@ -135,7 +135,7 @@ struct BoardView: View {
         let height = CGFloat(max(g.radius * 0.15, 34))
         return Button { throwDart(.miss, nil) } label: {
             Text("MISS")
-                .font(theme.title(height * 0.46))
+                .titleFont(height * 0.46, theme)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .frame(width: width, height: height - 4)
@@ -330,7 +330,7 @@ private struct FingerLayer: View {
                 ctx.stroke(bed, with: .color(.white), lineWidth: 3)
             }
             Text(d.isMiss ? "MISS" : d.label)
-                .font(theme.title(40))
+                .titleFont(40, theme)
                 .foregroundStyle(theme.ink)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 6)
@@ -451,7 +451,7 @@ private struct KeyStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(theme.title(28))
+            .titleFont(28, theme)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
