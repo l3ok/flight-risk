@@ -5,7 +5,7 @@ import UIKit
 enum Files {
     static func url(_ name: String, _ ext: String) -> URL? {
         if let url = Bundle.main.url(forResource: name, withExtension: ext) { return url }
-        let nested = Bundle.main.urls(forResourcesWithExtension: "bundle", subdirectory: nil) ?? []
+        let nested: [URL] = Bundle.main.urls(forResourcesWithExtension: "bundle", subdirectory: nil) ?? []
         return nested.lazy.compactMap { Bundle(url: $0)?.url(forResource: name, withExtension: ext) }.first
     }
 

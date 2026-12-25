@@ -34,6 +34,17 @@ final class BoardTests: XCTestCase {
         XCTAssertEqual(Board.dart(x: -0.93, y: 0), .double(11))
     }
 
+    func testEveryBedHasAPointInsideIt() {
+        for n in 1...20 { for m in 1...3 {
+            let p = Board.point(for: Dart(n, m))
+            XCTAssertEqual(Board.dart(x: p.x, y: p.y), Dart(n, m))
+        } }
+        for d in [Dart.bull, .outerBull, .miss] {
+            let p = Board.point(for: d)
+            XCTAssertEqual(Board.dart(x: p.x, y: p.y), d)
+        }
+    }
+
     func testDartsAreClamped() {
         XCTAssertEqual(Dart(25, 3), .bull)
         XCTAssertEqual(Dart(21, 2), .miss)
@@ -255,6 +266,64 @@ final class OtherGameTests: XCTestCase {
         m.pass()
         let e = m.play(.treble(20), .miss, .miss)
         XCTAssertEqual(e.first { $0.kind == .leadChange }, GameEvent(.leadChange, 1, victim: 0))
+    }
+}
+
+final class AimTests: XCTestCase {
+    private func numbers(_ m: Match) -> Set<Int> { Set(m.state.aims.map(\.number)) }
+
+    func testAims() {
+        var x = match(.x01, 1) { $0.x01Start = 40 }
+        XCTAssertEqual(x.state.aims, [.double(20)])
+        x = match(.x01, 1)
+        XCTAssertTrue(x.state.aims.isEmpty)
+        x = match(.x01, 1) { $0.doubleIn = true }
+        XCTAssertEqual(x.state.aims.count, 21)
+
+        var c = match(.cricket, 2)
+        XCTAssertEqual(numbers(c), Set(GameState.cricketNumbers))
+        c.play(.treble(20))
+        XCTAssertTrue(numbers(c).contains(20), "closed, but still scoring")
+        c.pass(); c.play(.treble(20)); c.pass()
+        XCTAssertFalse(numbers(c).contains(20), "closed by everyone")
+
+        var k = match(.clock, 1)
+        k.play(.single(1))
+        XCTAssertEqual(k.state.aims, [.single(2), .double(2), .treble(2)])
+
+        var h = match(.halveIt, 1)
+        h.pass(); h.pass()
+        XCTAssertEqual(h.state.aims.count, 21, "any double")
+
+        var v = match(.killer, 3) { $0.killerNumbers = [1, 2, 3] }
+        XCTAssertEqual(numbers(v), [1])
+        v.play(.single(1))
+        XCTAssertEqual(numbers(v), [2, 3])
+        v.play(.treble(2))
+        XCTAssertEqual(numbers(v), [3], "nobody aims at the dead")
+        XCTAssertTrue(match(.countUp, 1).state.aims.isEmpty)
+    }
+
+    func testDartsStayInTheBoardUntilTheNextThrow() {
+        var m = match(.countUp, 2)
+        XCTAssertTrue(m.dartsInBoard.isEmpty)
+        for n in 1...3 { m.play(.single(n)) }
+        XCTAssertEqual(m.dartsInBoard.map(\.entry), [0, 1, 2])
+        m.play(.single(4))
+        XCTAssertEqual(m.dartsInBoard.map(\.entry), [3])
+        m.pass()
+        XCTAssertEqual(m.dartsInBoard.map(\.entry), [3])
+        XCTAssertEqual(m.dartsInBoard.map(\.dart), [.single(4)])
+        m.pass()
+        XCTAssertTrue(m.dartsInBoard.isEmpty)
+    }
+
+    func testRanking() {
+        var m = match(.countUp, 3) { $0.countUpRounds = 1 }
+        m.play(.single(5)); m.pass(); m.play(.single(1)); m.pass(); m.play(.single(20)); m.pass()
+        XCTAssertEqual(m.state.ranking, [2, 0, 1])
+        let x = match(.x01, 2)
+        XCTAssertEqual(x.state.ranking, [0, 1])
     }
 }
 

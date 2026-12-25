@@ -52,6 +52,8 @@ for wav in (ROOT / "FlightRisk" / "Sounds").glob("*.wav"):
     shutil.copy(wav, OUT / "Resources")
 for art in (ROOT / "FlightRisk" / "Art").glob("*"):
     shutil.copy(art, OUT / "Resources")
+for font in (ROOT / "FlightRisk" / "Fonts").rglob("*.*"):    # the licences have to travel with them
+    shutil.copy(font, OUT / "Resources")
 shutil.copytree(ROOT / "FlightRisk" / "Assets.xcassets", OUT / "Assets.xcassets")
 
 with zipfile.ZipFile(DIST / "FlightRisk.swiftpm.zip", "w", zipfile.ZIP_DEFLATED) as z:

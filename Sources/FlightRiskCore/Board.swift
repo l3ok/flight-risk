@@ -53,4 +53,14 @@ public enum Board {
         if r > doubleInner { return .double(n) }
         return .single(n)
     }
+
+    /// The middle of a bed, for showing a dart that was typed in instead of tapped. Same axes as `dart(x:y:)`.
+    public static func point(for d: Dart) -> (x: Double, y: Double) {
+        if d.number == 25 { return d.multiplier == 2 ? (0, 0) : (0.13, 0) }
+        guard let i = order.firstIndex(of: d.number) else { return (0.78, 0.78) }   // a miss: off in the corner
+        let r = d.multiplier == 3 ? (trebleInner + trebleOuter) / 2
+            : d.multiplier == 2 ? (doubleInner + doubleOuter) / 2 : (trebleOuter + doubleInner) / 2
+        let a = Double(i) * .pi / 10
+        return (r * sin(a), -r * cos(a))
+    }
 }

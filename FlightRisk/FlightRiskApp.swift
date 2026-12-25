@@ -20,7 +20,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            Backdrop(dim: model.screen == .home ? 0.1 : model.screen == .play ? 0.4 : 0.6)
+            Backdrop(dim: model.screen == .home ? 0.05 : model.screen == .play ? 0.3 : 0.45)
             switch model.screen {
             case .home: HomeView()
             case .setup: SetupView()

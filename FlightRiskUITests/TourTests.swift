@@ -60,7 +60,7 @@ final class TourTests: XCTestCase {
         shot("06-maximum")
 
         for (game, name) in [("cricket", "07-cricket"), ("killer", "08-killer"), ("shanghai", "09-shanghai")] {
-            tap("‹ Menu")
+            tap("menu")
             tap("New game")
             for _ in 0..<3 { app.swipeDown() }
             tap("game-\(game)")

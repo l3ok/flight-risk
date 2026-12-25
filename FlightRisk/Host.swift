@@ -13,6 +13,7 @@ struct Host: View {
         face
             .aspectRatio(1, contentMode: .fit)
             .rotationEffect(.degrees(tilt))
+            .shadow(color: .black.opacity(0.45), radius: 8, y: 6)
             .onChange(of: beat) { _ in
                 guard !reduceMotion else { return }
                 tilt = beat % 2 == 0 ? 14 : -14
@@ -30,18 +31,68 @@ struct Host: View {
     }
 }
 
+/// A rounded box with a tail pointing down or left at whoever is talking.
+struct BubbleShape: Shape {
+    enum Tail { case down, left }
+    let tail: Tail
+
+    func path(in r: CGRect) -> Path {
+        var p = Path(roundedRect: r, cornerRadius: 16)
+        switch tail {
+        case .down:
+            p.move(to: CGPoint(x: r.minX + 34, y: r.maxY - 1))
+            p.addLine(to: CGPoint(x: r.minX + 40, y: r.maxY + 15))
+            p.addLine(to: CGPoint(x: r.minX + 60, y: r.maxY - 1))
+        case .left:
+            p.move(to: CGPoint(x: r.minX + 1, y: r.midY - 10))
+            p.addLine(to: CGPoint(x: r.minX - 12, y: r.midY + 6))
+            p.addLine(to: CGPoint(x: r.minX + 1, y: r.midY + 10))
+        }
+        p.closeSubpath()
+        return p
+    }
+}
+
 struct SpeechBubble: View {
     let text: String
+    var tail = BubbleShape.Tail.left
+    var size: CGFloat = 17
+    @Environment(\.theme) private var theme
 
     var body: some View {
         Text(text)
-            .font(.callout.weight(.bold))
-            .lineLimit(4)
-            .minimumScaleFactor(0.7)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .font(.system(size: size, weight: .bold))
+            .lineLimit(5)
+            .minimumScaleFactor(0.6)
+            .foregroundStyle(theme.ink)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .sticker()
+            .background(BubbleShape(tail: tail).fill(theme.cream).shadow(color: .black.opacity(0.45), radius: 6, y: 4))
             .accessibilityIdentifier("quip")
     }
+}
+
+/// The narrator with the latest remark: under the bubble, or side by side when space is short.
+struct Banter: View {
+    var mood: Mood? = nil
+    /// The size of the face under the bubble; nil puts a small one beside it.
+    var faceAbove: CGFloat? = nil
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        if let size = faceAbove {
+            VStack(alignment: .leading, spacing: 14) {
+                SpeechBubble(text: model.quip, tail: .down, size: 18)
+                host.frame(width: size, height: size)
+            }
+        } else {
+            HStack(spacing: 14) {
+                host.frame(width: 84, height: 84)
+                SpeechBubble(text: model.quip)
+            }
+        }
+    }
+
+    private var host: some View { Host(mood: mood ?? model.mood, beat: model.quipCount) }
 }

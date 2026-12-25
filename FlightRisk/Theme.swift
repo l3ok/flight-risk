@@ -1,10 +1,23 @@
 import FlightRiskCore
+import CoreText
 import SwiftUI
+import UIKit
 
 enum CardStyle { case sticker, neon, parchment, tombstone }
 
 /// What a card or button is for; each theme picks the colour.
 enum Tone { case plain, primary, go, danger, info, muted }
+
+/// Registers the bundled display fonts the first time one is needed.
+enum Fonts {
+    static let installed: Set<String> = {
+        for file in ["lilitaone", "orbitron", "pirataone", "creepster"] {
+            if let url = Files.url(file, "ttf") { CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil) }
+        }
+        let names = ["LilitaOne", "Orbitron-Black", "PirataOne-Regular", "Creepster-Regular"]
+        return Set(names.filter { UIFont(name: $0, size: 12) != nil })
+    }()
+}
 
 /// One complete look, sound and personality.
 struct Theme: Identifiable {
@@ -22,11 +35,15 @@ struct Theme: Identifiable {
     let sky: Color              // info
     let boardDark: Color
     let boardLight: Color
-    let titleFont: String?
+    let panelTop: Color         // the surface behind scores, top and bottom of its gradient
+    let panelBottom: Color
+    let edge: Color             // its frame
+    let panelText: Color
+    let titleFont: String
+    let titleScale: CGFloat     // the display faces run big and small
     let design: Font.Design
     let pitch: Float
     let rate: Float
-    let pin: String
     let confetti: [String]
     let stamps: [EventKind: String]
 
@@ -43,8 +60,18 @@ struct Theme: Identifiable {
         }
     }
 
+    /// Text on a button of this tone.
+    func text(on tone: Tone) -> Color {
+        if style == .neon { return .white }
+        return style == .parchment && (tone == .go || tone == .danger) ? cream : ink
+    }
+
+    /// The accent that stands out on a panel: gold vanishes on parchment.
+    var accent: Color { style == .parchment ? tomato : sun }
+
+    /// The theme's display face, for headings and buttons. Scores stay in the plain system font, which reads better.
     func title(_ size: CGFloat) -> Font {
-        if let titleFont { return .custom(titleFont, fixedSize: size) }
+        if Fonts.installed.contains(titleFont) { return .custom(titleFont, fixedSize: size * titleScale) }
         return .system(size: size, weight: .black, design: .rounded)
     }
 
@@ -58,8 +85,9 @@ struct Theme: Identifiable {
         id: "pub", name: "Gerald's Pub", host: "Gerald", narrator: .gerald, style: .sticker,
         ink: rgb(0.09, 0.04, 0.17), cream: rgb(1.0, 0.96, 0.86), plum: rgb(0.17, 0.06, 0.33),
         tomato: rgb(1.0, 0.35, 0.37), mint: rgb(0.18, 0.90, 0.66), sun: rgb(1.0, 0.82, 0.25), sky: rgb(0.30, 0.79, 0.94),
-        boardDark: rgb(0.09, 0.04, 0.17), boardLight: rgb(1.0, 0.96, 0.86),
-        titleFont: nil, design: .rounded, pitch: 1.1, rate: 0.5, pin: "📌", confetti: ["🍺", "🎯", "🥜", "⭐️"],
+        boardDark: rgb(0.11, 0.08, 0.14), boardLight: rgb(0.96, 0.91, 0.78),
+        panelTop: rgb(0.18, 0.25, 0.22), panelBottom: rgb(0.11, 0.15, 0.13), edge: rgb(0.54, 0.35, 0.20), panelText: rgb(1.0, 0.96, 0.86),
+        titleFont: "LilitaOne", titleScale: 1, design: .rounded, pitch: 1.1, rate: 0.5, confetti: ["🍺", "🎯", "🥜", "⭐️"],
         stamps: [.bust: "BUST!", .maximum: "ONE-EIGHTY!", .bullseye: "BULLSEYE!", .shanghai: "SHANGHAI!",
                  .eliminated: "BARRED!", .halved: "HALVED!", .threeMisses: "SHOCKING!", .missedCheckout: "CHOKED!"])
 
@@ -68,16 +96,18 @@ struct Theme: Identifiable {
         ink: rgb(0.03, 0.02, 0.12), cream: rgb(0.82, 0.96, 1.0), plum: rgb(0.11, 0.04, 0.27),
         tomato: rgb(1.0, 0.30, 0.93), mint: rgb(0.13, 0.90, 1.0), sun: rgb(1.0, 0.91, 0.37), sky: rgb(0.62, 0.66, 1.0),
         boardDark: rgb(0.06, 0.03, 0.18), boardLight: rgb(0.25, 0.19, 0.48),
-        titleFont: "Menlo-Bold", design: .monospaced, pitch: 0.6, rate: 0.52, pin: "💥", confetti: ["✨", "👾", "🛸", "⚡️"],
+        panelTop: rgb(0.07, 0.04, 0.22), panelBottom: rgb(0.03, 0.02, 0.11), edge: rgb(0.13, 0.90, 1.0), panelText: rgb(0.82, 0.96, 1.0),
+        titleFont: "Orbitron-Black", titleScale: 0.84, design: .default, pitch: 0.6, rate: 0.52, confetti: ["✨", "👾", "🛸", "⚡️"],
         stamps: [.bust: "SYSTEM CRASH", .maximum: "WARP 180", .bullseye: "CORE BREACH", .shanghai: "SHANGHAI.EXE",
                  .eliminated: "DISINTEGRATED", .halved: "DATA LOSS", .threeMisses: "TOTAL FAILURE", .missedCheckout: "DOCKING FAILED"])
 
     static let pirate = Theme(
         id: "pirate", name: "Scurvy Cove", host: "Cap'n Splinterbeard", narrator: .pirate, style: .parchment,
         ink: rgb(0.17, 0.09, 0.05), cream: rgb(0.97, 0.90, 0.72), plum: rgb(0.22, 0.14, 0.30),
-        tomato: rgb(0.91, 0.42, 0.29), mint: rgb(0.40, 0.76, 0.68), sun: rgb(0.97, 0.74, 0.30), sky: rgb(0.52, 0.75, 0.88),
+        tomato: rgb(0.78, 0.29, 0.16), mint: rgb(0.20, 0.52, 0.46), sun: rgb(0.97, 0.74, 0.30), sky: rgb(0.52, 0.75, 0.88),
         boardDark: rgb(0.20, 0.11, 0.06), boardLight: rgb(0.93, 0.82, 0.58),
-        titleFont: "Copperplate-Bold", design: .serif, pitch: 0.75, rate: 0.46, pin: "🗡️", confetti: ["🪙", "💎", "🦜", "⚓️"],
+        panelTop: rgb(0.98, 0.91, 0.75), panelBottom: rgb(0.87, 0.76, 0.53), edge: rgb(0.42, 0.25, 0.11), panelText: rgb(0.17, 0.09, 0.05),
+        titleFont: "PirataOne-Regular", titleScale: 1.12, design: .serif, pitch: 0.75, rate: 0.46, confetti: ["🪙", "💎", "🦜", "⚓️"],
         stamps: [.bust: "SCUTTLED!", .maximum: "180 PIECES O' EIGHT!", .bullseye: "X MARKS THE SPOT!", .shanghai: "SHANGHAI'D!",
                  .eliminated: "DAVY JONES!", .halved: "PLUNDERED!", .threeMisses: "WALK THE PLANK!", .missedCheckout: "TREASURE LOST!"])
 
@@ -86,7 +116,8 @@ struct Theme: Identifiable {
         ink: rgb(0.04, 0.09, 0.08), cream: rgb(0.86, 0.95, 0.90), plum: rgb(0.06, 0.20, 0.17),
         tomato: rgb(0.79, 0.55, 0.95), mint: rgb(0.66, 0.95, 0.50), sun: rgb(0.98, 0.80, 0.44), sky: rgb(0.55, 0.86, 0.80),
         boardDark: rgb(0.07, 0.13, 0.11), boardLight: rgb(0.70, 0.80, 0.72),
-        titleFont: "Palatino-Bold", design: .serif, pitch: 1.35, rate: 0.40, pin: "🦴", confetti: ["🦇", "🕯️", "💀", "🕸️"],
+        panelTop: rgb(0.17, 0.26, 0.22), panelBottom: rgb(0.08, 0.14, 0.11), edge: rgb(0.44, 0.61, 0.51), panelText: rgb(0.86, 0.95, 0.90),
+        titleFont: "Creepster-Regular", titleScale: 1.05, design: .serif, pitch: 1.35, rate: 0.40, confetti: ["🦇", "🕯️", "💀", "🕸️"],
         stamps: [.bust: "DEAD BUST!", .maximum: "UNHOLY 180!", .bullseye: "THROUGH THE HEART!", .shanghai: "THE FULL CURSE!",
                  .eliminated: "BURIED!", .halved: "SLICED!", .threeMisses: "R.I.P.", .missedCheckout: "DEAD CLOSE!"])
 }
@@ -164,48 +195,174 @@ struct CardShape: Shape {
     }
 }
 
-/// A themed card. `lit` marks the one that matters right now.
-struct Sticker: ViewModifier {
-    var tone: Tone
+/// The surface scores and rules sit on: a chalkboard, neon glass, parchment or dark stone.
+struct Panel: ViewModifier {
     var lit: Bool
     @Environment(\.theme) private var theme
 
     func body(content: Content) -> some View {
-        let fill = theme.color(tone)
         let shape = CardShape(style: theme.style)
+        let neon = theme.style == .neon
+        let edge: Color = lit ? theme.sun : theme.edge
+        let fill = LinearGradient(colors: [theme.panelTop, theme.panelBottom], startPoint: .top, endPoint: .bottom)
+        content
+            .foregroundStyle(theme.panelText)
+            .background(shape.fill(fill).opacity(neon ? 0.9 : 1))
+            .overlay(shape.stroke(edge, lineWidth: neon ? 1.5 : 3.5).allowsHitTesting(false))
+            .background(shape.fill(Color.black.opacity(0.4)).offset(y: 5).blur(radius: 6))
+            .shadow(color: neon ? edge.opacity(0.4) : .clear, radius: neon ? 7 : 0)
+    }
+}
+
+/// A raised key with a lip that sinks when pressed. Neon ones glow instead.
+struct Slab: ViewModifier {
+    var tone: Tone
+    var pressed = false
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        let shape = CardShape(style: theme.style)
+        let fill = theme.color(tone)
         if theme.style == .neon {
             content
-                .foregroundStyle(lit ? Color.white : fill)
-                .background(shape.fill(fill.opacity(lit ? 0.38 : 0.08)))
-                .background(shape.fill(theme.ink.opacity(0.88)))
-                .overlay(shape.stroke(fill, lineWidth: lit ? 3 : 1.5))
-                .shadow(color: fill.opacity(lit ? 0.9 : 0.35), radius: lit ? 10 : 4)
+                .foregroundStyle(Color.white)
+                .background(shape.fill(fill.opacity(pressed ? 0.6 : 0.28)))
+                .background(shape.fill(theme.ink.opacity(0.85)))
+                .overlay(shape.stroke(fill, lineWidth: 2))
+                .shadow(color: fill.opacity(0.6), radius: pressed ? 12 : 6)
         } else {
+            let lip: CGFloat = pressed ? 1 : 6
             content
-                .foregroundStyle(theme.ink)
-                .background(shape.fill(fill))
-                .overlay(shape.stroke(theme.ink, lineWidth: 3))
-                .background(shape.fill(.black.opacity(0.55)).offset(x: 4, y: 5))
+                .foregroundStyle(theme.text(on: tone))
+                .padding(.bottom, 4)
+                .offset(y: pressed ? 3 : 0)
+                .background {
+                    ZStack {
+                        shape.fill(fill)
+                        shape.fill(Color.black.opacity(0.32))
+                        shape.fill(fill).padding(.bottom, lip)
+                        shape.fill(LinearGradient(colors: [Color.white.opacity(0.35), Color.white.opacity(0)],
+                                                  startPoint: .top, endPoint: .center))
+                            .padding(.bottom, lip)
+                    }
+                    .offset(y: pressed ? 2 : 0)
+                }
+                .overlay(shape.stroke(theme.ink, lineWidth: 2).offset(y: pressed ? 2 : 0))
+                .shadow(color: .black.opacity(0.4), radius: 4, y: 3)
         }
     }
 }
 
 extension View {
-    func sticker(_ tone: Tone = .plain, lit: Bool = false) -> some View { modifier(Sticker(tone: tone, lit: lit)) }
+    func panel(lit: Bool = false) -> some View { modifier(Panel(lit: lit)) }
+    func slab(_ tone: Tone, pressed: Bool = false) -> some View { modifier(Slab(tone: tone, pressed: pressed)) }
 }
 
 struct BigButtonStyle: ButtonStyle {
     var tone = Tone.primary
+    var height: CGFloat = 56
+    @Environment(\.theme) private var theme
+    @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.title3.weight(.heavy))
+            .font(theme.title(height * 0.42))
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity)
+            .frame(height: height - 4)
+            .slab(tone, pressed: configuration.isPressed)
+            .opacity(enabled ? 1 : 0.55)
+            .contentShape(Rectangle())
+    }
+}
+
+/// See-through, for things that matter less than the big button beside them.
+struct GhostButtonStyle: ButtonStyle {
+    /// Nil fills the space there is.
+    var width: CGFloat? = nil
+    var height: CGFloat = 46
+    @Environment(\.theme) private var theme
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = CardShape(style: theme.style)
+        configuration.label
+            .font(.headline.weight(.bold))
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .padding(.vertical, 14)
-            .frame(maxWidth: .infinity)
-            .sticker(tone)
-            .offset(y: configuration.isPressed ? 4 : 0)
+            .foregroundStyle(theme.cream)
+            .padding(.horizontal, 6)
+            .frame(width: width, height: height)
+            .frame(maxWidth: width == nil ? .infinity : nil)
+            .background(shape.fill(theme.ink.opacity(configuration.isPressed ? 0.9 : 0.6)))
+            .overlay(shape.stroke(theme.cream.opacity(0.35), lineWidth: 1.5))
+            .opacity(enabled ? 1 : 0.4)
+            .contentShape(Rectangle())
+    }
+}
+
+/// One of a few choices.
+struct Chip: View {
+    let label: String
+    let on: Bool
+    let action: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Button(action: action) {
+            Text(label)
+                .font(theme.title(19))
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .foregroundStyle(on ? theme.ink : theme.panelText.opacity(0.75))
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity)
+                .frame(height: 46)
+                .background(RoundedRectangle(cornerRadius: 11).fill(on ? theme.sun : Color.clear))
+                .overlay(RoundedRectangle(cornerRadius: 11).stroke(on ? theme.ink : theme.panelText.opacity(0.45), lineWidth: 2))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? [.isSelected] : [])
+    }
+}
+
+/// A number with a button either side.
+struct Counter: View {
+    let label: String
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(label).font(theme.title(20))
+            Spacer()
+            step("minus", by: -1)
+            Text(String(value))
+                .font(.system(size: 30, weight: .black, design: .rounded))
+                .monospacedDigit()
+                .frame(minWidth: 44)
+            step("plus", by: 1)
+        }
+    }
+
+    private func step(_ icon: String, by amount: Int) -> some View {
+        let next = value + amount
+        return Button { value = next } label: {
+            Image(systemName: icon)
+                .font(.title3.weight(.black))
+                .foregroundStyle(theme.ink)
+                .frame(width: 46, height: 46)
+                .background(Circle().fill(theme.sun))
+                .overlay(Circle().stroke(theme.ink, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .disabled(!range.contains(next))
+        .opacity(range.contains(next) ? 1 : 0.35)
+        .accessibilityLabel(amount > 0 ? "More" : "Fewer")
     }
 }
 

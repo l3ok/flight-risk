@@ -96,6 +96,45 @@ public struct GameState: Equatable, Sendable {
         player < config.killerNumbers.count ? config.killerNumbers[player] : player + 1
     }
 
+    /// The beds worth hitting right now, for lighting up the board. Empty when anything goes.
+    public var aims: Set<Dart> {
+        guard !isOver else { return [] }
+        func whole(_ n: Int) -> [Dart] { n == 25 ? [.outerBull, .bull] : [.single(n), .double(n), .treble(n)] }
+        let doubles = (1...20).map(Dart.double) + [.bull]
+        let me = players[current]
+        switch config.kind {
+        case .x01:
+            if !me.opened { return Set(doubles) }
+            return Set(checkoutHint?.prefix(1) ?? [])
+        case .cricket:
+            // Still to close, or closed and scoring because someone else hasn't.
+            return Set(Self.cricketNumbers.filter { n in
+                me.marks[n, default: 0] < 3 || players.indices.contains { $0 != current && players[$0].marks[n, default: 0] < 3 }
+            }.flatMap(whole))
+        case .clock:
+            return Set(whole(me.progress < 20 ? me.progress + 1 : 25))
+        case .shanghai:
+            return Set(whole(shanghaiTarget))
+        case .halveIt:
+            switch halveTarget {
+            case .number(let n): return Set(whole(n))
+            case .anyDouble: return Set(doubles)
+            case .anyTreble: return Set((1...20).map(Dart.treble))
+            }
+        case .killer:
+            let seats = me.isKiller ? players.indices.filter { $0 != current && !players[$0].isOut } : [current]
+            return Set(seats.map(killerNumber).flatMap { config.casualKiller ? whole($0) : [.double($0)] })
+        case .countUp:
+            return []
+        }
+    }
+
+    /// Everyone from best to worst, winners first.
+    public var ranking: [Int] {
+        let rest = players.indices.filter { !winners.contains($0) }
+        return winners + rest.sorted { standing($0) != standing($1) ? standing($0) > standing($1) : $0 < $1 }
+    }
+
     /// Fewest darts that finish from the current X01 score, or nil.
     public var checkoutHint: [Dart]? {
         guard config.kind == .x01, !isOver, players[current].opened else { return nil }
@@ -344,6 +383,14 @@ public struct Match: Codable, Equatable, Identifiable, Sendable {
         guard !state.isOver else { return [] }
         entries.append(entry)
         return state.apply(entry)
+    }
+
+    /// The darts still in the board: this turn's, or the last player's until somebody throws again.
+    /// `entry` is the dart's place in `entries`.
+    public var dartsInBoard: [(entry: Int, dart: Dart)] {
+        let darts = state.turnDarts.isEmpty ? state.lastTurn?.darts ?? [] : state.turnDarts
+        let end = entries.last == .pass ? entries.count - 1 : entries.count
+        return darts.enumerated().map { (entry: end - darts.count + $0.offset, dart: $0.element) }
     }
 
     public var canUndo: Bool { !entries.isEmpty }

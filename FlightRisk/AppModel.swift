@@ -16,7 +16,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var mood = Mood.idle
     /// Bumped on every remark so the mascot can wobble.
     @Published private(set) var quipCount = 0
-    @Published private(set) var undos = 0
+    /// Where each dart was tapped, by its place in the match, in board radii from the bull.
+    /// Darts from the keypad or an earlier launch aren't here; the board puts those mid-bed.
+    @Published private(set) var taps: [Int: CGPoint] = [:]
     @Published private(set) var splash: Splash?
     @Published var themeID: String {
         didSet {
@@ -83,6 +85,7 @@ final class AppModel: ObservableObject {
         persist()
         mood = .happy
         splash = nil
+        taps = [:]
         say(gerald.line(.start, name: players[0].name, narrator: theme.narrator, gentle: gentle))
         screen = .play
         audio.play("pop", theme: theme.id, if: soundsOn)
@@ -95,8 +98,9 @@ final class AppModel: ObservableObject {
     }
 
     /// The only way a dart gets into the game.
-    func record(_ entry: Entry) {
+    func record(_ entry: Entry, at tap: CGPoint? = nil) {
         guard var m = save.match, !m.state.isOver else { return }
+        taps[m.entries.count] = tap
         let thrower = m.state.current
         let names = m.players.map(\.name)
         let events = m.record(entry)
@@ -126,7 +130,7 @@ final class AppModel: ObservableObject {
     func undo() {
         guard var m = save.match, m.canUndo else { return }
         m.undo()
-        undos += 1
+        taps[m.entries.count] = nil
         save.sync(m)
         persist()
         mood = .shocked
