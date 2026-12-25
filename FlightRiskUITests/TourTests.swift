@@ -26,13 +26,21 @@ final class TourTests: XCTestCase {
         add(a)
     }
 
+    /// Slowly, as a flick can jump past things, and one more at the top closes the sheet. And along the margin of the page,
+    /// because a segmented switch under the finger would keep the drag for itself.
+    private func dragDown() {
+        let x = UIDevice.current.userInterfaceIdiom == .pad ? 0.735 : 0.975
+        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.35))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.7)),
+                   withVelocity: .slow, thenHoldForDuration: 0.1)
+    }
+
     private func tap(_ id: String) {
         let b = app.buttons[id].firstMatch
         // Lists only build what's near the screen, so a button further down doesn't exist until we scroll to it.
         if !b.waitForExistence(timeout: 3) || !b.isHittable {
             for _ in 0..<6 where !(b.exists && b.isHittable) { app.swipeUp(); usleep(500_000) }    // let it settle
-            // Slowly: a flick can jump past it, and one more at the top closes the sheet.
-            for _ in 0..<30 where !(b.exists && b.isHittable) { app.swipeDown(velocity: .slow); usleep(500_000) }
+            for _ in 0..<14 where !(b.exists && b.isHittable) { dragDown(); usleep(500_000) }
         }
         XCTAssertTrue(b.exists, "no button \(id)")
         b.tap()
