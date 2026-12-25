@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")/.."
 python3 scripts/make_playground.py >/dev/null
 out=$(mktemp -d)
-for m in SwiftUI UIKit CoreText AVFoundation; do
+for m in CoreText SwiftUI UIKit AVFoundation; do
     swiftc -swift-version 5 -emit-module -parse-as-library -module-name $m -I "$out" -o "$out/$m.swiftmodule" scripts/typecheck/$m.swift
 done
 find dist/FlightRisk.swiftpm -maxdepth 1 -name '*.swift' ! -name Package.swift -print0 |

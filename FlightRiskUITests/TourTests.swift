@@ -27,9 +27,11 @@ final class TourTests: XCTestCase {
 
     private func tap(_ id: String) {
         let b = app.buttons[id].firstMatch
-        XCTAssertTrue(b.waitForExistence(timeout: 5), "no button \(id)")
-        // Setup is a scroll view, so bring lower buttons into reach.
-        for _ in 0..<6 where !b.isHittable { app.swipeUp() }
+        // Lists only build what's near the screen, so a button further down doesn't exist until we scroll to it.
+        if !b.waitForExistence(timeout: 3) || !b.isHittable {
+            for _ in 0..<6 where !(b.exists && b.isHittable) { app.swipeUp() }
+        }
+        XCTAssertTrue(b.exists, "no button \(id)")
         b.tap()
     }
 

@@ -1,6 +1,7 @@
 // Declarations only: enough of SwiftUI (iOS 16.1) for the compiler to type-check the app on Linux. Nothing here runs.
 // Signatures copy Apple's. Add what the app starts using; leave out anything newer than iOS 16.1.
 @_exported import Foundation
+import CoreText
 private func none<T>() -> T { fatalError() }
 
 // MARK: Views
@@ -164,7 +165,8 @@ public struct Font { public enum Design { case `default`, rounded, serif, monosp
     public struct Weight { public static let medium = Weight(), semibold = Weight(), bold = Weight(), heavy = Weight(), black = Weight() }
     public static let largeTitle = Font(), title = Font(), title2 = Font(), title3 = Font(), headline = Font(), subheadline = Font(), body = Font(), callout = Font(), footnote = Font(), caption = Font(), caption2 = Font()
     public static func system(size: CGFloat, weight: Weight? = nil, design: Design? = nil) -> Font { Font() }
-    public static func custom(_ n: String, fixedSize: CGFloat) -> Font { Font() }
+    public init() {}
+    public init(_ f: CTFont) {}
     public func weight(_ w: Weight) -> Font { self } }
 public struct HorizontalAlignment { public static let leading = Self(), center = Self(), trailing = Self() }
 public struct VerticalAlignment { public static let top = Self(), center = Self(), bottom = Self() }
