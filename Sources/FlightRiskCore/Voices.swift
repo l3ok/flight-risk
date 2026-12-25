@@ -5,9 +5,18 @@ import FoundationNetworking
 
 /// Where the spoken voice comes from.
 public enum VoiceEngine: String, CaseIterable, Identifiable, Sendable {
-    case apple, kokoro, eleven
+    case apple, device, kokoro, eleven
     public var id: String { rawValue }
-    public var title: String { self == .apple ? "Apple" : self == .kokoro ? "Kokoro" : "ElevenLabs" }
+    public var title: String {
+        switch self {
+        case .apple: return "Apple"
+        case .device: return "Kokoro on this device"
+        case .kokoro: return "Kokoro on a server"
+        case .eleven: return "ElevenLabs"
+        }
+    }
+    /// Costs nothing per line, so there's no harm in recording plenty.
+    public var isFree: Bool { self != .eleven }
 }
 
 public struct CloudVoice: Equatable, Identifiable, Sendable {
@@ -51,7 +60,7 @@ public struct ClipStore {
         let fm = FileManager.default
         for voice in (try? fm.contentsOfDirectory(atPath: folder.path)) ?? [] {
             let dir = folder.appendingPathComponent(voice)
-            for file in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where file.hasSuffix(".mp3") {
+            for file in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where [".mp3", ".m4a"].contains(String(file.suffix(4))) {
                 let size = (try? fm.attributesOfItem(atPath: dir.appendingPathComponent(file).path)[.size] as? NSNumber)?.intValue ?? 0
                 clips[voice, default: [:]][String(file.prefix(16))] = (file, size)
                 bytes += size
@@ -77,7 +86,8 @@ public struct ClipStore {
         let v = Self.hash(voice), key = Self.hash(text)
         let dir = folder.appendingPathComponent(v)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let file = ([key] + Set(names).sorted().map(Self.hash)).joined(separator: "_") + ".mp3"
+        let file = ([key] + Set(names).sorted().map(Self.hash)).joined(separator: "_")
+            + (audio.dropFirst(4).starts(with: Data("ftyp".utf8)) ? ".m4a" : ".mp3")
         try audio.write(to: dir.appendingPathComponent(file), options: .atomic)
         if let old = clips[v]?[key] {
             bytes -= old.bytes
@@ -115,6 +125,8 @@ public enum VoiceError: Error, Equatable {
     case needsPaidPlan
     case busy
     case failed(String)
+    /// Something on this device, already in plain words.
+    case local(String)
 
     public var message: String {
         switch self {
@@ -124,6 +136,7 @@ public enum VoiceError: Error, Equatable {
         case .needsPaidPlan: return "ElevenLabs wants a paid plan for that voice. Try another."
         case .busy: return "The voice server is busy."
         case .failed(let why): return "The voice server said: \(why)"
+        case .local(let why): return why
         }
     }
 }
@@ -192,8 +205,13 @@ public enum VoiceAPI {
     /// English voices only. Some servers list plain names, others objects with an id.
     public static func readKokoroVoices(_ data: Data) -> [CloudVoice] {
         let list = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["voices"] as? [Any] ?? []
+        return kokoroVoices(named: list.compactMap { $0 as? String ?? ($0 as? [String: Any])?["id"] as? String })
+    }
+
+    /// Kokoro's names start with the accent and sex: "bm_george".
+    public static func kokoroVoices(named ids: [String]) -> [CloudVoice] {
         let places: [Character: String] = ["a": "United States", "b": "United Kingdom"]
-        return list.compactMap { $0 as? String ?? ($0 as? [String: Any])?["id"] as? String }.compactMap { id in
+        return ids.compactMap { id in
             let parts = id.split(separator: "_", maxSplits: 1)
             guard parts.count == 2, parts[0].count == 2, let place = parts[0].first.flatMap({ places[$0] }) else { return nil }
             let name = parts[1].split(separator: "_").map(\.capitalized).joined(separator: " ")

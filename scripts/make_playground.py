@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Packs the app into dist/FlightRisk.swiftpm, which Swift Playground on an iPad can open and run without a Mac.
+"""Packs the app into dist/FlightRisk.swiftpm, which Xcode can open and run.
+With --no-kokoro it leaves out on-device Kokoro and the package that needs, for Swift Playground on an iPad with no Mac.
 An app playground is a single module, so the core sources are copied in beside the app and the import is dropped."""
-import shutil, zipfile
+import shutil, sys, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,6 +43,13 @@ let package = Package(
     ]
 )
 """
+
+if "--no-kokoro" not in sys.argv:
+    for old, new in [('.iOS("16.1")', '.iOS("17.0")'),
+                     ('    targets: [\n        .exec', '    dependencies: [.package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.18.8")],\n    targets: [\n        .exec'),
+                     ('name: "AppModule", path', 'name: "AppModule", dependencies: [.product(name: "FluidAudio", package: "FluidAudio")], path')]:
+        assert PACKAGE.count(old) == 1, old
+        PACKAGE = PACKAGE.replace(old, new)
 
 shutil.rmtree(DIST, ignore_errors=True)
 (OUT / "Resources").mkdir(parents=True)

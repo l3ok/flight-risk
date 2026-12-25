@@ -11,7 +11,7 @@ struct FlightRiskApp: App {
                 .environmentObject(model)
                 .preferredColorScheme(.dark)
                 .onChange(of: phase) {
-                    if $0 == .active { model.keepAwake(); model.booth.retry(); model.prepareVoices() }
+                    if $0 == .active { model.keepAwake(); model.booth.retry(); model.prepareVoices() } else { model.booth.leave() }
                 }
         }
     }

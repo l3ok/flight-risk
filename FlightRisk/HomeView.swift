@@ -1,5 +1,6 @@
 import FlightRiskCore
 import SwiftUI
+import UIKit
 
 struct HomeView: View {
     @State private var showSettings = false
@@ -209,7 +210,12 @@ struct SettingsView: View {
                 .listRowBackground(theme.ink.opacity(0.55))
                 Section {
                     Toggle("Sound effects", isOn: model.$soundsOn)
-                    Toggle("Buzzes", isOn: model.$hapticsOn)
+                    if model.soundsOn {
+                        VolumeSlider(name: "Sound effects volume", icon: "target", level: model.$effectsVolume, done: model.tryEffectsVolume)
+                        VolumeSlider(name: "Buzzers volume", icon: "megaphone.fill", level: model.$buzzerVolume, done: model.tryBuzzerVolume)
+                    }
+                    // iPads have nothing to buzz with.
+                    if UIDevice.current.userInterfaceIdiom == .phone { Toggle("Vibration", isOn: model.$hapticsOn) }
                 } header: { SheetHeading("Noise") } footer: {
                     Text("Sounds follow the ringer switch and play alongside your music.").foregroundStyle(theme.cream.opacity(0.8))
                 }
@@ -221,6 +227,28 @@ struct SettingsView: View {
             .toolbar { Button("Done") { dismiss() } }
             .onAppear { model.settingsOpened() }
             .onDisappear { model.settingsClosed() }
+        }
+    }
+}
+
+/// Plays an example when let go.
+struct VolumeSlider: View {
+    let name: String
+    let icon: String
+    @Binding var level: Double
+    let done: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).foregroundStyle(theme.sun).frame(width: 28)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(name).font(.subheadline.weight(.semibold))
+                Slider(value: $level, in: 0...1) { if !$0 { done() } }
+                    .accessibilityLabel(name)
+                    .accessibilityIdentifier(name)
+            }
+            Text("\(Int((level * 100).rounded()))%").monospacedDigit().frame(width: 52, alignment: .trailing)
         }
     }
 }

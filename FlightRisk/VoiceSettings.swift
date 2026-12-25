@@ -14,18 +14,34 @@ struct VoiceSections: View {
     var body: some View {
         Section {
             Toggle("Read the heckling out loud", isOn: model.$voiceOn)
-            Picker("Voices from", selection: Binding(get: { booth.engine }, set: { booth.use($0) })) {
-                ForEach(VoiceEngine.allCases) { Text($0.title).tag($0) }
+            if model.voiceOn {
+                VolumeSlider(name: "Voice volume", icon: "waveform", level: model.$voiceVolume, done: model.tryVoiceVolume)
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("engine")
+        } header: { SheetHeading("Voice") }
+        .listRowBackground(theme.ink.opacity(0.55))
+        Section {
+            ForEach(VoiceEngine.allCases.filter { $0 != .device || OnDeviceVoice.available }) { e in
+                VoiceRow(id: "engine-\(e.rawValue)", name: e.title, detail: "", chosen: booth.engine == e, icon: "circle") { booth.use(e) }
+            }
+        } header: { SheetHeading("Where it comes from") }
+        .listRowBackground(theme.ink.opacity(0.55))
+        Section {
             switch booth.engine {
             case .apple: EmptyView()
+            case .device: device
             case .kokoro: kokoro
             case .eleven: eleven
             }
-            if booth.engine != .apple { status }
-        } header: { SheetHeading("Voice") } footer: {
+            if booth.engine != .apple {
+                status
+                Picker("When lines are made", selection: Binding(get: { booth.ahead }, set: { booth.setAhead($0) })) {
+                    Text("Pre-generate").tag(true)
+                    Text("Real-time").tag(false)
+                }
+                .pickerStyle(.segmented)
+                Text(timing).font(.subheadline).opacity(0.85)
+            }
+        } footer: {
             Text(blurb).foregroundStyle(theme.cream.opacity(0.8))
         }
         .listRowBackground(theme.ink.opacity(0.55))
@@ -40,11 +56,57 @@ struct VoiceSections: View {
         switch booth.engine {
         case .apple:
             return "Tap a voice to hear it. For far more natural ones, download an Enhanced or Premium English voice in the iPad's Settings, under Accessibility, then Read & Speak (or Spoken Content), then Voices. It will turn up here."
+        case .device:
+            return "Kokoro is free. After the download it runs entirely on this device, with no server or internet. The Apple voice fills any gaps."
         case .kokoro:
-            return "Kokoro is free and runs on your own computer. Lines are recorded for every player and theme while the app is open, then kept on this device, so they work anywhere. Allow local network access if asked. The Apple voice fills any gaps."
+            return "Kokoro is free and runs on your own computer. Allow local network access if asked. The Apple voice fills any gaps."
         case .eleven:
-            return "Player names and heckles are sent to ElevenLabs to be spoken, and every new line uses credits. Lines for this theme are recorded when you close the settings, then kept on this device. The Apple voice fills any gaps."
+            return "Player names and heckles are sent to ElevenLabs to be spoken, and every new line uses credits. The Apple voice fills any gaps."
         }
+    }
+
+    private var timing: String {
+        if booth.ahead {
+            return booth.engine.isFree
+                ? "Lines for every player and theme are recorded while the app is open, starting when you close the settings. Then they play instantly."
+                : "Lines for every player in this theme are recorded when you close the settings. Then they play instantly."
+        }
+        return booth.engine.isFree
+            ? "Every line is made the moment it's needed, even if it was recorded before. Expect a pause; after 6 seconds a recording or the Apple voice steps in."
+            : "Lines are made the moment they're needed. Ones already paid for are played again."
+    }
+
+    @ViewBuilder private var device: some View {
+        if let part = booth.download {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(part < 1 ? "Downloading: \(Int(part * 100))%" : "Getting it ready. The first time can take a minute.")
+                HStack {
+                    if part < 1 { ProgressView(value: part) } else { ProgressView() }
+                    Spacer()
+                    textButton("Cancel") { booth.cancelInstall() }
+                }
+            }
+        } else if !booth.installed {
+            HStack {
+                Text("Needs a one-off download of about 120 MB")
+                Spacer()
+                textButton("Download") { booth.install() }.accessibilityIdentifier("device-download")
+            }
+        } else {
+            if booth.crashed {
+                Text(OnDeviceVoice.crashNews).font(.subheadline.weight(.bold)).foregroundStyle(theme.sun)
+                textButton("Try again") { booth.forgive() }
+            }
+            HStack {
+                Text("Downloaded")
+                Spacer()
+                textButton("Remove") { booth.removeDevice() }
+            }
+        }
+    }
+
+    private func textButton(_ title: String, _ action: @escaping @MainActor () -> Void) -> some View {
+        Button(title, action: action).buttonStyle(.plain).font(.body.weight(.bold)).foregroundStyle(theme.sun)
     }
 
     @ViewBuilder private var kokoro: some View {
@@ -105,8 +167,11 @@ struct VoiceSections: View {
             HStack(spacing: 10) { ProgressView(); Text("Connecting") }
         } else if let trouble = booth.trouble {
             Text(trouble).font(.subheadline.weight(.bold)).foregroundStyle(theme.sun).accessibilityIdentifier("voice-trouble")
-        } else if !booth.voices.isEmpty {
+        } else if !booth.voices.isEmpty && booth.engine != .device {
             Text("Connected").font(.subheadline.weight(.bold)).accessibilityIdentifier("voice-connected")
+        }
+        if let s = booth.lastTook {
+            Text("The last line took \(String(format: "%.1f", s)) seconds to make").font(.subheadline).monospacedDigit()
         }
         if booth.bytes > 0 {
             HStack {
@@ -120,7 +185,7 @@ struct VoiceSections: View {
     @ViewBuilder private var cloudVoices: some View {
         if !booth.voices.isEmpty {
             Section {
-                if booth.engine == .kokoro {
+                if booth.engine != .eleven {
                     VoiceRow(id: "theme", name: "Match the theme", detail: "\(theme.host) and friends", chosen: booth.chosen.isEmpty) {
                         model.audition(nil)
                     }
@@ -128,7 +193,7 @@ struct VoiceSections: View {
                 ForEach(booth.voices) { v in
                     VoiceRow(id: v.id, name: v.name, detail: v.detail, chosen: booth.chosen == v.id) { model.audition(v) }
                 }
-            } header: { SheetHeading("\(booth.engine.title) voices") }
+            } header: { SheetHeading("Pick a voice") }
             .listRowBackground(theme.ink.opacity(0.55))
         }
     }
@@ -167,13 +232,14 @@ private struct VoiceRow: View {
     let name: String
     let detail: String
     let chosen: Bool
+    var icon = "speaker.wave.2.fill"
     let pick: () -> Void
     @Environment(\.theme) private var theme
 
     var body: some View {
         Button { pick() } label: {
             HStack {
-                Image(systemName: chosen ? "checkmark.circle.fill" : "speaker.wave.2.fill")
+                Image(systemName: chosen ? "checkmark.circle.fill" : icon)
                     .foregroundStyle(chosen ? theme.sun : theme.cream.opacity(0.5))
                     .frame(width: 30)
                 Text(name).font(.body.weight(.bold))
@@ -183,7 +249,7 @@ private struct VoiceRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("voice-\(id)")
+        .accessibilityIdentifier(id.hasPrefix("engine-") ? id : "voice-\(id)")
     }
 }
 

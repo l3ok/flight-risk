@@ -36,10 +36,14 @@ final class AppModel: ObservableObject {
     @AppStorage("haptics") var hapticsOn = true
     @AppStorage("keypad") var keypad = false
     @AppStorage("gentle") var gentle = false
+    /// How loud everything is, from 0 to 1.
+    @AppStorage("voiceVolume") var voiceVolume = 1.0
+    @AppStorage("effectsVolume") var effectsVolume = 1.0
+    @AppStorage("buzzerVolume") var buzzerVolume = 1.0
 
     private var gerald = Commentator(seed: UInt64.random(in: 0 ... .max))
     private let audio = SoundBoard()
-    /// Records lines with Kokoro or ElevenLabs.
+    /// Makes lines with Kokoro or ElevenLabs.
     let booth: VoiceBooth
     /// Counts spoken lines, so one that arrives late can tell it's been overtaken.
     private var turnToTalk = 0
@@ -51,7 +55,7 @@ final class AppModel: ObservableObject {
         file = folder.appendingPathComponent("flightrisk.json")
         if testing {
             try? FileManager.default.removeItem(at: file)
-            for key in ["keypad", "speaker", "theme", "voice", "gentle"] + VoiceBooth.settings { UserDefaults.standard.removeObject(forKey: key) }
+            for key in ["keypad", "speaker", "theme", "voice", "gentle", "voiceVolume", "effectsVolume", "buzzerVolume"] + VoiceBooth.settings { UserDefaults.standard.removeObject(forKey: key) }
         }
         booth = VoiceBooth(testing: testing)
         save = SaveData.load(from: file)
@@ -60,6 +64,7 @@ final class AppModel: ObservableObject {
         var teller = Commentator(seed: UInt64.random(in: 0 ... .max))
         quip = teller.line(.greeting, narrator: Theme.named(id).narrator,
                            gentle: UserDefaults.standard.bool(forKey: "gentle"))
+        setLevels()
         prepareVoices()
     }
 
@@ -106,6 +111,30 @@ final class AppModel: ObservableObject {
     func strike(_ r: Record) {
         save.history.removeAll { $0.id == r.match }
         persist()
+    }
+
+    // MARK: - Volume
+
+    private func setLevels() {
+        audio.voiceLevel = Float(voiceVolume)
+        audio.effectsLevel = Float(effectsVolume)
+        audio.buzzerLevel = Float(buzzerVolume)
+    }
+
+    /// Lets people hear the level they've just set.
+    func tryVoiceVolume() {
+        setLevels()
+        speak(gerald.line(.greeting, narrator: theme.narrator, gentle: gentle), names: [], after: 0)
+    }
+
+    func tryEffectsVolume() {
+        setLevels()
+        audio.play("thunk", theme: theme.id)
+    }
+
+    func tryBuzzerVolume() {
+        setLevels()
+        audio.play("airhorn", theme: theme.id, buzzer: true)
     }
 
     // MARK: - Voices
@@ -158,10 +187,12 @@ final class AppModel: ObservableObject {
         let ticket = turnToTalk, theme = self.theme
         audio.stopTalking()
         guard booth.engine != .apple else { return audio.say(text, speaker: speaker, theme: theme, after: after) }
-        if let url = booth.ready(text, theme: theme), audio.play(clip: url, after: after) { return }
+        let live = booth.live
+        if !live, let url = booth.ready(text, theme: theme), audio.play(clip: url, after: after) { return }
         let asked = Date()
         Task {
-            let url = await booth.clip(text, about: names.filter { text.contains($0) }, theme: theme, within: after + 1.4)
+            let url = await booth.clip(text, about: names.filter { text.contains($0) }, theme: theme,
+                                       within: after + (booth.ahead ? 1.4 : 6), fresh: live)
             guard ticket == turnToTalk else { return }      // still saved for next time
             let left = max(0, after - Date().timeIntervalSince(asked))
             if let url, audio.play(clip: url, after: left) { return }
@@ -182,7 +213,7 @@ final class AppModel: ObservableObject {
         say(gerald.line(.start, name: players[0].name, narrator: theme.narrator, gentle: gentle))
         screen = .play
         hush()
-        if voiceOn { booth.wake() }
+        if voiceOn { booth.wake(theme) }
         if soundsOn {
             audio.warm(theme.id)
             audio.play("pop", theme: theme.id)
@@ -214,7 +245,7 @@ final class AppModel: ObservableObject {
         if soundsOn {
             if case .dart(let d) = entry { audio.play(d.isMiss ? "boing" : "thunk", theme: theme.id) }
             // The dart lands first, then the world reacts.
-            if let effect { audio.play(effect, theme: theme.id, after: entry == .pass ? 0 : 0.14, under: voiceOn) }
+            if let effect { audio.play(effect, theme: theme.id, after: entry == .pass ? 0 : 0.14, under: voiceOn, buzzer: true) }
         }
         let stamps = theme.stamps
         if let word = events.compactMap({ stamps[$0.kind] }).first {

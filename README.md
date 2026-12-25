@@ -12,31 +12,41 @@ Tap the board (or use the keypad) where each dart landed; keep the finger down a
 what the current player needs. Turns move on after three darts, or sooner with "End turn". Undo goes back as far as you like.
 Games are saved after every dart. The hall of fame keeps the top three performances at every version of every game.
 Scores and insults can be read out loud, by name, in a choice of voices (see below).
-Sounds, spoken commentary and buzzes can each be switched off.
+The voice, sound effects and buzzers each have a volume slider, and can be switched off.
 
 ## Voices
 
 Pick one under Settings > Voice:
 
 - **Apple:** any English voice on the device. Free, works offline, and fills in whenever the others can't.
-- **Kokoro:** far more natural, free, and runs on your own computer. Enter its address in the app.
+- **Kokoro on this device:** far more natural and free. Needs one download of about 120 MB, then no server or internet.
+  Uses [FluidAudio](https://github.com/FluidInference/FluidAudio), which warns that Apple's machine-learning code can crash on
+  some versions of iOS 26 and 27. If that happens the app stops using it until you say to try again.
+- **Kokoro on a server:** the same voices from your own computer. Enter its address in the app.
 - **ElevenLabs:** enter your own API key, which is kept in the Keychain. Player names and heckles are sent to them.
 
-With the last two, the app records lines when a player is added and keeps them on the device; Kokoro covers every theme,
-ElevenLabs (which charges per character) only the current one. Lines with a score or two names are recorded the first
-time they come up. Renaming or deleting a player deletes their recordings.
+With all but the first, choose when lines are made:
 
-To set up Kokoro, copy the `kokoro` folder to a Debian 13 machine, container or VM (2 or more cores, 1.5 GB of memory, 6 GB of
+- **Pre-generate** records them when a player is added and keeps them on the device. Kokoro covers every theme, ElevenLabs
+  (which charges per character) only the current one. Lines with a score or two names are recorded the first time they come up.
+- **Real-time** makes each line when it's needed. ElevenLabs lines that were already paid for are reused.
+
+Renaming or deleting a player deletes their recordings.
+
+To set up a Kokoro server, copy the `kokoro` folder to a Debian 13 machine, container or VM (2 or more cores, 1.5 GB of memory, 6 GB of
 disk) and run `sh install.sh` as root. It listens on port 8880 with no password, so keep it on a private network. Any
 server with the same OpenAI-style API, such as Kokoro-FastAPI, should do too.
 
 ## Run it on an iPad with no Mac
 
-Needs iPadOS 18 and the free Swift Playground app. `python3 scripts/make_playground.py` writes
+Needs iPadOS 18 and the free Swift Playground app. `python3 scripts/make_playground.py --no-kokoro` writes
 `dist/FlightRisk.swiftpm.zip`; copy it to the iPad, unzip it in Files, open `FlightRisk.swiftpm` and press Run.
-The app runs inside Swift Playground (no Home Screen icon of its own).
+The app runs inside Swift Playground (no Home Screen icon of its own), and without on-device Kokoro.
+Leave out `--no-kokoro` for a version with it, to open in Xcode on a Mac.
 
 ## Run it on your iPhone or iPad (needs a Mac with Xcode)
+
+Needs iOS or iPadOS 17.
 
     brew install xcodegen
     xcodegen generate

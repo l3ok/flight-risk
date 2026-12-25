@@ -25,6 +25,19 @@ final class VoiceTests: XCTestCase {
         for s in said { XCTAssertTrue(ready.contains(s), s) }
     }
 
+    func testClipsKeepTheirFormat() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var store = ClipStore(folder: dir)
+        try store.save(Data([0, 0, 0, 28]) + Data("ftypM4A ".utf8), "Hi Al", voice: "v", about: ["Al"])
+        try store.save(Data("ID3 and so on".utf8), "Bye Al", voice: "v", about: ["Al"])
+        store = ClipStore(folder: dir)
+        XCTAssertEqual(store.clip("Hi Al", voice: "v")?.pathExtension, "m4a")
+        XCTAssertEqual(store.clip("Bye Al", voice: "v")?.pathExtension, "mp3")
+        store.forget("Al")
+        XCTAssertEqual(ClipStore(folder: dir).bytes, 0)
+    }
+
     func testClipsSurviveARestartAndForgetPeople() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }

@@ -8,4 +8,12 @@ public enum AVSpeechSynthesisVoiceQuality: Int { case `default` = 1, enhanced, p
 public class AVSpeechSynthesizer { public init() {}; @discardableResult public func stopSpeaking(at: AVSpeechBoundary) -> Bool { true }; public func speak(_ u: AVSpeechUtterance) {} }
 public class AVSpeechSynthesisVoice { public init?(language: String?) {}; public init?(identifier: String) {}; public class func speechVoices() -> [AVSpeechSynthesisVoice] { [] }
     public var language: String { "" }; public var identifier: String { "" }; public var name: String { "" }; public var quality: AVSpeechSynthesisVoiceQuality { .default } }
-public class AVSpeechUtterance { public init(string: String) {}; public var voice: AVSpeechSynthesisVoice?; public var pitchMultiplier: Float = 1; public var rate: Float = 0; public var preUtteranceDelay: TimeInterval = 0 }
+public class AVSpeechUtterance { public init(string: String) {}; public var voice: AVSpeechSynthesisVoice?; public var pitchMultiplier: Float = 1; public var rate: Float = 0; public var preUtteranceDelay: TimeInterval = 0; public var volume: Float = 1 }
+public let AVFormatIDKey = "", AVSampleRateKey = "", AVNumberOfChannelsKey = "", AVEncoderBitRateKey = ""
+public let kAudioFormatMPEG4AAC: UInt32 = 0
+public typealias AVAudioFrameCount = UInt32
+public class AVAudioFormat {}
+public class AVAudioPCMBuffer { public init?(pcmFormat: AVAudioFormat, frameCapacity: AVAudioFrameCount) {}
+    public var frameLength: AVAudioFrameCount = 0; public var floatChannelData: UnsafePointer<UnsafeMutablePointer<Float>>? { nil } }
+public class AVAudioFile { public init(forWriting: URL, settings: [String: Any]) throws {}; public var processingFormat: AVAudioFormat { AVAudioFormat() }
+    public func write(from: AVAudioPCMBuffer) throws {} }

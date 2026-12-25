@@ -48,10 +48,13 @@ public struct List<C: View>: Prim { public init(@ViewBuilder content: () -> C) {
 public struct Section<P, C, F>: Prim {}
 extension Section where P: View, C: View, F: View { public init(@ViewBuilder content: () -> C, @ViewBuilder header: () -> P, @ViewBuilder footer: () -> F) {} }
 extension Section where P: View, C: View, F == EmptyView { public init(@ViewBuilder content: () -> C, @ViewBuilder header: () -> P) {} }
+extension Section where P == EmptyView, C: View, F: View { public init(@ViewBuilder content: () -> C, @ViewBuilder footer: () -> F) {} }
 extension Section where P == EmptyView, C: View, F == EmptyView { public init(@ViewBuilder content: () -> C) {} }
 extension Section where P == Text, C: View, F == EmptyView { public init<S: StringProtocol>(_ t: S, @ViewBuilder content: () -> C) {} }
 public struct Toggle<L: View>: Prim {}
 extension Toggle where L == Text { public init<S: StringProtocol>(_ t: S, isOn: Binding<Bool>) {} }
+public struct Slider<L: View, V: View>: Prim {}
+extension Slider where L == EmptyView, V == EmptyView { public init<N: BinaryFloatingPoint>(value: Binding<N>, in r: ClosedRange<N>, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where N.Stride: BinaryFloatingPoint {} }
 public struct TextField<L: View>: Prim {}
 extension TextField where L == Text { public init<S: StringProtocol>(_ t: S, text: Binding<String>) {} }
 public struct SecureField<L: View>: Prim {}
@@ -224,6 +227,7 @@ public protocol ObservableObject: AnyObject {}
 @propertyWrapper public struct Published<V> { public init(wrappedValue: V) {}; public var wrappedValue: V { get { none() } set {} } }
 @propertyWrapper public struct AppStorage<V> { public init(wrappedValue: V, _ k: String) where V == Bool {}; public var wrappedValue: V { get { none() } nonmutating set {} }; public var projectedValue: Binding<V> { none() } }
 extension AppStorage where V == String { public init(wrappedValue: V, _ key: String) {} }
+extension AppStorage where V == Double { public init(wrappedValue: V, _ key: String) {} }
 @propertyWrapper @MainActor public struct StateObject<O: ObservableObject> { public init(wrappedValue: @autoclosure @escaping () -> O) {}; public var wrappedValue: O { none() } }
 @MainActor @propertyWrapper public struct ObservedObject<T: ObservableObject> { public init(wrappedValue: T) {}; public var wrappedValue: T { none() } }
 @propertyWrapper @MainActor public struct EnvironmentObject<O: ObservableObject> { public nonisolated init() {}; public var wrappedValue: O { none() }; public var projectedValue: Wrapper { none() }

@@ -9,3 +9,5 @@ public struct TextInputAutocapitalization { public static var never: TextInputAu
     public func keyboardType(_ k: UIKeyboardType) -> _M { fatalError() }
     public func textInputAutocapitalization(_ a: TextInputAutocapitalization?) -> _M { fatalError() }
 }
+public enum UIUserInterfaceIdiom { case phone, pad }
+@MainActor public class UIDevice { public static var current: UIDevice { fatalError() }; public var userInterfaceIdiom: UIUserInterfaceIdiom { .pad } }

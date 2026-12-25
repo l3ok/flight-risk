@@ -2,11 +2,12 @@ import FlightRiskCore
 import Security
 import SwiftUI
 
-/// Gets lines recorded by Kokoro or ElevenLabs and keeps them on the iPad, so most are ready before anyone needs them.
+/// Gets lines recorded by Kokoro or ElevenLabs and keeps them on the iPad. They can all be recorded before anyone needs
+/// them, or made on the spot.
 @MainActor
 final class VoiceBooth: ObservableObject {
     /// Everything stored in the defaults, for the UI tests to clear.
-    static let settings = ["engine", "kokoroAddress", "kokoroVoice", "elevenVoice"]
+    static let settings = ["engine", "kokoroAddress", "kokoroVoice", "elevenVoice", "recordAhead"]
 
     @Published private(set) var engine: VoiceEngine
     @Published private(set) var address: String
@@ -22,10 +23,21 @@ final class VoiceBooth: ObservableObject {
     @Published private(set) var progress: (done: Int, total: Int)?
     @Published private(set) var bytes = 0
     @Published private(set) var hasKey = false
+    /// Record everything that can be known in advance, or make each line when it's needed.
+    @Published private(set) var ahead: Bool
+    /// How long the last line took to make, in seconds.
+    @Published private(set) var lastTook: Double?
+    /// Whether the on-device model is here, and how far along it is if it's on its way.
+    @Published private(set) var installed = false
+    @Published private(set) var download: Double?
+    @Published private(set) var crashed = false
 
     private var key: String
     private var store: ClipStore
     private let samples: URL
+    private let device: OnDeviceVoice
+    private var installing: Task<Void, Never>?
+    private var onScreen = true
     private let elevenBase: URL
     private var running: [String: Task<Void, Never>] = [:]
     private var batch: Task<Void, Never>?
@@ -43,8 +55,10 @@ final class VoiceBooth: ObservableObject {
         address = d.string(forKey: "kokoroAddress") ?? ""
         kokoroVoice = d.string(forKey: "kokoroVoice") ?? ""
         elevenVoice = d.string(forKey: "elevenVoice") ?? ""
+        ahead = d.object(forKey: "recordAhead") as? Bool ?? true
         let temporary = FileManager.default.temporaryDirectory
         var folder = testing ? temporary : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        device = OnDeviceVoice(folder: folder.appendingPathComponent("Kokoro"))
         folder.appendPathComponent("Voices")
         if testing { try? FileManager.default.removeItem(at: folder) }
         // Not the caches folder: iOS empties that, and ElevenLabs lines cost credits. They needn't fill up backups, though.
@@ -60,12 +74,24 @@ final class VoiceBooth: ObservableObject {
         key = testing ? "" : Keychain.read() ?? ""
         hasKey = !key.isEmpty
         bytes = store.bytes
+        installed = device.installed
+        crashed = device.crashed
+        if engine == .device && !OnDeviceVoice.available { engine = .apple }
     }
 
     // MARK: - Settings
 
+    func setAhead(_ on: Bool) {
+        ahead = on
+        UserDefaults.standard.set(on, forKey: "recordAhead")
+        if !on { pause() }
+    }
+
     func use(_ e: VoiceEngine) {
+        guard e != engine else { return }
+        if e != .device { device.unload() }
         engine = e
+        lastTook = nil
         UserDefaults.standard.set(e.rawValue, forKey: "engine")
         startAfresh()
     }
@@ -102,6 +128,10 @@ final class VoiceBooth: ObservableObject {
     func connect() {
         guard engine != .apple, !connecting else { return }
         let asked = era
+        if engine == .device {
+            voices = installed ? VoiceAPI.kokoroVoices(named: OnDeviceVoice.voices) : []
+            return
+        }
         if engine == .kokoro {
             guard !address.isEmpty else { return }
             guard let base = VoiceAPI.address(address) else { trouble = "That address doesn't look right."; return }
@@ -141,6 +171,51 @@ final class VoiceBooth: ObservableObject {
         credits = VoiceAPI.readElevenCredits(data)
     }
 
+    // MARK: - Kokoro on this device
+
+    func install() {
+        guard installing == nil else { return }
+        trouble = nil
+        download = 0
+        installing = Task {
+            do {
+                try await device.install(voices: Theme.all.map(\.kokoro.voice)) { part in
+                    Task { @MainActor in if self.download != nil { self.download = part } }
+                }
+            } catch {
+                if !Task.isCancelled { trouble = "That didn't work: \(error.localizedDescription)" }
+            }
+            installing = nil
+            download = nil
+            installed = device.installed
+            if engine == .device { connect() }
+        }
+    }
+
+    func cancelInstall() { installing?.cancel() }
+
+    func removeDevice() {
+        pause()
+        device.delete()
+        installed = false
+        crashed = false
+        if engine == .device { startAfresh() }
+    }
+
+    /// After a crash, when someone wants to give it another go.
+    func forgive() {
+        device.forgive()
+        crashed = false
+        restingUntil = .distantPast
+    }
+
+    /// The app is leaving the screen, where Kokoro isn't allowed to work.
+    func leave() {
+        onScreen = false
+        pause()
+        device.clearNote()
+    }
+
     // MARK: - Voices
 
     /// The chosen voice; for Kokoro, empty lets each theme cast its own.
@@ -153,7 +228,7 @@ final class VoiceBooth: ObservableObject {
     }
 
     private func casting(_ theme: Theme) -> (voice: String, speed: Double) {
-        engine == .kokoro && chosen.isEmpty ? theme.kokoro : (chosen, 1)
+        engine != .eleven && chosen.isEmpty ? theme.kokoro : (chosen, 1)
     }
 
     /// What clips are filed under.
@@ -162,10 +237,18 @@ final class VoiceBooth: ObservableObject {
         return "\(engine.rawValue) \(c.voice) \(c.speed)"
     }
 
+    /// How to make a line, or nil if the engine isn't set up.
+    private func maker(_ text: String, _ theme: Theme) -> (() async throws -> Data)? {
+        guard engine == .device else { return request(text, theme).map { r in { try await VoiceAPI.send(r) } } }
+        guard installed, !crashed, onScreen else { return nil }
+        let c = casting(theme)
+        return { [device] in try await device.speak(text, voice: c.voice, speed: c.speed) }
+    }
+
     private func request(_ text: String, _ theme: Theme) -> URLRequest? {
         let c = casting(theme)
         switch engine {
-        case .apple: return nil
+        case .apple, .device: return nil
         case .kokoro: return VoiceAPI.address(address).map { VoiceAPI.kokoroSpeech($0, text, voice: c.voice, speed: c.speed) }
         case .eleven: return key.isEmpty || c.voice.isEmpty ? nil : VoiceAPI.elevenSpeech(elevenBase, key: key, text, voice: c.voice)
         }
@@ -175,10 +258,14 @@ final class VoiceBooth: ObservableObject {
 
     func ready(_ text: String, theme: Theme) -> URL? { store.clip(text, voice: label(theme)) }
 
-    /// Has a line recorded if need be, and waits up to `within` for it. A slow one still gets saved.
-    func clip(_ text: String, about names: [String], theme: Theme, within: TimeInterval) async -> URL? {
-        if let url = ready(text, theme: theme) { return url }
-        guard Date() >= restingUntil, record(text, about: names, theme: theme) else { return nil }
+    /// Lines are being made on the spot. ElevenLabs charges, so what it has already said gets played again.
+    var live: Bool { !ahead && engine.isFree }
+
+    /// Has a line recorded if need be, and waits up to `within` for it. A slow one still gets saved. `fresh` makes it again
+    /// even if there's a recording, which is then only the fallback.
+    func clip(_ text: String, about names: [String], theme: Theme, within: TimeInterval, fresh: Bool = false) async -> URL? {
+        if !fresh, let url = ready(text, theme: theme) { return url }
+        guard Date() >= restingUntil, record(text, about: names, theme: theme) else { return ready(text, theme: theme) }
         let id = label(theme) + "\n" + text
         let end = Date().addingTimeInterval(within)
         while Date() < end {
@@ -193,11 +280,13 @@ final class VoiceBooth: ObservableObject {
     private func record(_ text: String, about names: [String], theme: Theme) -> Bool {
         let voice = label(theme), id = voice + "\n" + text, asked = era
         if running[id] != nil { return true }
-        guard let request = request(text, theme) else { return false }
+        guard let make = maker(text, theme) else { return false }
         running[id] = Task {
+            let start = Date()
             do {
-                let audio = try await VoiceAPI.send(request)
+                let audio = try await make()
                 if asked == era {
+                    lastTook = Date().timeIntervalSince(start)
                     try store.save(audio, text, voice: voice, about: names)
                     bytes = store.bytes
                     trouble = nil
@@ -210,12 +299,13 @@ final class VoiceBooth: ObservableObject {
 
     private func report(_ error: Error) {
         if error is CancellationError { return }
-        let e = error as? VoiceError ?? .failed(error.localizedDescription)
+        let e = error as? VoiceError ?? (engine == .device ? .local("Kokoro had trouble: \(error.localizedDescription)")
+                                                           : .failed(error.localizedDescription))
         trouble = e.message
         // Being busy passes, and a failure may be about one line. The rest needs a person, or at least a few minutes.
         let rest: TimeInterval
         switch e {
-        case .failed: rest = 2; failures += 1
+        case .failed, .local: rest = 2; failures += 1
         case .busy: rest = 5
         case .unreachable: rest = 60
         case .badKey, .noCredits, .needsPaidPlan: rest = 600
@@ -230,10 +320,10 @@ final class VoiceBooth: ObservableObject {
         return (try? audio.write(to: url, options: .atomic)).map { url }
     }
 
-    /// Kokoro unloads itself when nobody's playing, and takes a few seconds to come back.
-    func wake() {
-        guard engine == .kokoro, Date() >= restingUntil, let r = request("Ready.", .pub) else { return }
-        Task { _ = try? await VoiceAPI.send(r) }
+    /// Kokoro needs a few seconds to start up, so that's best done before the first dart.
+    func wake(_ theme: Theme) {
+        guard engine == .kokoro || engine == .device, Date() >= restingUntil, let warmUp = maker("Ready.", theme) else { return }
+        Task { _ = try? await warmUp() }
     }
 
     // MARK: - Recording ahead
@@ -242,6 +332,7 @@ final class VoiceBooth: ObservableObject {
     func giveWay() { quietUntil = Date().addingTimeInterval(4) }
 
     func retry() {
+        onScreen = true
         restingUntil = .distantPast
         if voices.isEmpty { connect() }
     }
@@ -252,13 +343,14 @@ final class VoiceBooth: ObservableObject {
         progress = nil
     }
 
-    /// Records every line that can be known in advance. Kokoro is free, so it does every theme; ElevenLabs only this one.
+    /// Records every line that can be known in advance. Kokoro is free, so it does every theme; ElevenLabs only
+    /// this one.
     func prepare(for names: [String], theme: Theme, gentle: Bool) {
         pause()
-        guard engine != .apple, request("", theme) != nil else { return }
+        guard ahead, maker("", theme) != nil else { return }
         var wanted: [(text: String, about: [String], theme: Theme)] = []
         var seen = Set<String>()
-        for t in [theme] + (engine == .kokoro ? Theme.all.filter { $0.id != theme.id } : []) {
+        for t in [theme] + (engine.isFree ? Theme.all.filter { $0.id != theme.id } : []) {
             let lines = Set(names).sorted().flatMap { n in Commentator.remarks(naming: n, t.narrator, gentle: gentle).map { ($0, [n]) } }
                 + Commentator.fixedRemarks(t.narrator, gentle: gentle).map { ($0, []) }
             for (text, about) in lines where seen.insert(label(t) + "\n" + text).inserted { wanted.append((text, about, t)) }

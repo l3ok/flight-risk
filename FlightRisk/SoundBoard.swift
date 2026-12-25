@@ -36,6 +36,11 @@ final class SoundBoard {
     private let synth = AVSpeechSynthesizer()
     private var clip: AVAudioPlayer?
     private var thunks = 0
+    var voiceLevel: Float = 1
+    /// Darts, taps and the like.
+    var effectsLevel: Float = 1
+    /// The airhorn, the trombone and the rest of the reactions.
+    var buzzerLevel: Float = 1
     /// The best voice found for each theme's accent.
     private var casting: [String: AVSpeechSynthesisVoice] = [:]
 
@@ -58,7 +63,7 @@ final class SoundBoard {
     }
 
     /// `after` waits a moment; `under` fades the sound down to make way for speech.
-    func play(_ name: String, theme: String, after: TimeInterval = 0, under: Bool = false) {
+    func play(_ name: String, theme: String, after: TimeInterval = 0, under: Bool = false, buzzer: Bool = false) {
         var name = name
         if name == "thunk" {        // three takes in turn, or it sounds like a machine
             thunks = (thunks + 1) % 3
@@ -67,9 +72,10 @@ final class SoundBoard {
         guard let p = player(name, theme) else { return }
         p.stop()
         p.currentTime = 0
-        p.volume = 1
+        let level = buzzer ? buzzerLevel : effectsLevel
+        p.volume = level
         if after > 0 { p.play(atTime: p.deviceCurrentTime + after) } else { p.play() }
-        if under { p.setVolume(0.3, fadeDuration: 1.3) }
+        if under { p.setVolume(0.3 * level, fadeDuration: 1.3) }
     }
 
     /// `speaker` is the id of a chosen voice; without one the theme casts its own.
@@ -84,6 +90,7 @@ final class SoundBoard {
             u.rate = theme.rate
         }
         u.preUtteranceDelay = after
+        u.volume = voiceLevel
         synth.speak(u)
     }
 
@@ -93,6 +100,7 @@ final class SoundBoard {
         stopTalking()
         guard let p = try? AVAudioPlayer(contentsOf: url) else { return false }
         clip = p
+        p.volume = voiceLevel
         return after > 0 ? p.play(atTime: p.deviceCurrentTime + after) : p.play()
     }
 
