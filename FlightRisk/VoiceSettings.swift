@@ -9,6 +9,7 @@ struct VoiceSections: View {
     @EnvironmentObject var model: AppModel
     @State private var address = ""
     @State private var key = ""
+    @FocusState private var typing: Bool
 
     var body: some View {
         Section {
@@ -54,9 +55,10 @@ struct VoiceSections: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.done)
+                .focused($typing)
                 .onSubmit { booth.setAddress(address) }
                 .accessibilityIdentifier("kokoro-address")
-            Button("Connect") { booth.setAddress(address) }
+            Button("Connect") { typing = false; booth.setAddress(address) }
                 .buttonStyle(.plain)
                 .font(.body.weight(.bold))
                 .foregroundStyle(theme.sun)
@@ -78,6 +80,7 @@ struct VoiceSections: View {
                 SecureField("ElevenLabs API key", text: $key)
                     .textFieldStyle(.plain)
                     .submitLabel(.done)
+                    .focused($typing)
                     .onSubmit(saveKey)
                     .accessibilityIdentifier("eleven-key")
                 Button("Save", action: saveKey)
@@ -92,6 +95,7 @@ struct VoiceSections: View {
 
     private func saveKey() {
         guard !key.isEmpty else { return }
+        typing = false
         booth.setKey(key)
         key = ""
     }
