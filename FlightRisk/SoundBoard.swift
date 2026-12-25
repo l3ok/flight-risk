@@ -34,6 +34,7 @@ struct Speaker: Identifiable, Sendable {
 final class SoundBoard {
     private var players: [String: AVAudioPlayer] = [:]
     private let synth = AVSpeechSynthesizer()
+    private var clip: AVAudioPlayer?
     private var thunks = 0
     /// The best voice found for each theme's accent.
     private var casting: [String: AVSpeechSynthesisVoice] = [:]
@@ -73,7 +74,7 @@ final class SoundBoard {
 
     /// `speaker` is the id of a chosen voice; without one the theme casts its own.
     func say(_ text: String, speaker: String, theme: Theme, after: TimeInterval = 0) {
-        synth.stopSpeaking(at: .immediate)
+        stopTalking()
         let u = AVSpeechUtterance(string: text)
         if !speaker.isEmpty, let v = AVSpeechSynthesisVoice(identifier: speaker) {
             u.voice = v     // someone picked this one for how it sounds, so leave it alone
@@ -84,6 +85,21 @@ final class SoundBoard {
         }
         u.preUtteranceDelay = after
         synth.speak(u)
+    }
+
+    /// Plays a recorded line, or returns false if the file is no good.
+    @discardableResult
+    func play(clip url: URL, after: TimeInterval = 0) -> Bool {
+        stopTalking()
+        guard let p = try? AVAudioPlayer(contentsOf: url) else { return false }
+        clip = p
+        return after > 0 ? p.play(atTime: p.deviceCurrentTime + after) : p.play()
+    }
+
+    func stopTalking() {
+        synth.stopSpeaking(at: .immediate)
+        clip?.stop()
+        clip = nil
     }
 
     private func voice(for theme: Theme) -> AVSpeechSynthesisVoice? {
@@ -98,7 +114,7 @@ final class SoundBoard {
     func recast() { casting = [:] }
 
     func hush() {
-        synth.stopSpeaking(at: .immediate)
+        stopTalking()
         for p in players.values where p.isPlaying { p.setVolume(0, fadeDuration: 0.15) }
     }
 

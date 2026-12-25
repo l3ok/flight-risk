@@ -53,6 +53,15 @@ struct Theme: Identifiable {
     let accentCode: String      // where the narrator comes from, for the spoken voice
     let pitch: Float
     let rate: Float
+    /// The same casting for Kokoro.
+    var kokoro: (voice: String, speed: Double) {
+        switch narrator {
+        case .gerald: return ("bm_george", 1)
+        case .robot: return ("am_michael", 1.05)
+        case .pirate: return ("bm_fable", 0.95)
+        case .ghost: return ("bf_emma", 0.9)
+        }
+    }
     let confetti: [String]
     let stamps: [EventKind: String]
 

@@ -181,7 +181,7 @@ private struct ThemedSheet: ViewModifier {
     }
 }
 
-private struct SheetHeading: View {
+struct SheetHeading: View {
     let text: String
     @Environment(\.theme) private var theme
 
@@ -214,60 +214,14 @@ struct SettingsView: View {
                     Text("Sounds follow the ringer switch and play alongside your music.").foregroundStyle(theme.cream.opacity(0.8))
                 }
                 .listRowBackground(theme.ink.opacity(0.55))
-                VoiceSections()
+                VoiceSections(booth: model.booth)
             }
             .modifier(ThemedSheet())
             .navigationTitle("Settings")
             .toolbar { Button("Done") { dismiss() } }
-            .onDisappear { model.hush() }
+            .onAppear { model.settingsOpened() }
+            .onDisappear { model.settingsClosed() }
         }
-    }
-}
-
-/// Who reads the scores and insults out loud. Tapping one makes it speak.
-private struct VoiceSections: View {
-    @Environment(\.theme) private var theme
-    @EnvironmentObject var model: AppModel
-    @State private var speakers: [Speaker] = []
-
-    var body: some View {
-        Section {
-            Toggle("Read the heckling out loud", isOn: model.$voiceOn)
-            row(id: "", name: "Match the theme", detail: "\(theme.host) and friends")
-        } header: { SheetHeading("Voice") } footer: {
-            Text("Tap a voice to hear it. For far more natural ones, download an Enhanced or Premium English voice in the iPad's Settings, under Accessibility, then Read & Speak (or Spoken Content), then Voices. It will turn up here.")
-                .foregroundStyle(theme.cream.opacity(0.8))
-        }
-        .listRowBackground(theme.ink.opacity(0.55))
-        .task { speakers = await Task.detached { Speaker.all() }.value }
-        ForEach(Speaker.Kind.allCases, id: \.self) { kind in
-            let some = speakers.filter { $0.kind == kind }
-            if !some.isEmpty {
-                Section {
-                    ForEach(some) { s in
-                        row(id: s.id, name: s.name, detail: s.accent + ["", ", enhanced", ", premium"][s.quality])
-                    }
-                } header: { SheetHeading(kind.rawValue) }
-                .listRowBackground(theme.ink.opacity(0.55))
-            }
-        }
-    }
-
-    private func row(id: String, name: String, detail: String) -> some View {
-        let chosen = model.speaker == id
-        return Button { model.audition(id) } label: {
-            HStack {
-                Image(systemName: chosen ? "checkmark.circle.fill" : "speaker.wave.2.fill")
-                    .foregroundStyle(chosen ? theme.sun : theme.cream.opacity(0.5))
-                    .frame(width: 30)
-                Text(name).font(.body.weight(.bold))
-                Spacer()
-                Text(detail).font(.subheadline).opacity(0.75)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(id.isEmpty ? "voice-theme" : "voice-\(id)")
     }
 }
 

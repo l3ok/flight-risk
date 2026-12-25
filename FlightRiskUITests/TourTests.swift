@@ -8,6 +8,7 @@ final class TourTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app.launchArguments = ["-uitest"]
+        app.launchEnvironment["ELEVEN"] = "http://127.0.0.1:8880"
         app.launch()
         // The same tour doubles as the iPad landscape check.
         if UIDevice.current.userInterfaceIdiom == .pad {
@@ -127,5 +128,48 @@ final class TourTests: XCTestCase {
             tap("theme-\(theme)")
             shot("14-\(theme)")
         }
+    }
+
+    private func type(_ text: String, into field: XCUIElement) {
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(text)
+    }
+
+    /// Needs scripts/pretend_voices.py running on port 8880.
+    func testVoices() {
+        tap("Settings")
+        app.swipeUp()
+        tap("Kokoro")
+        type("127.0.0.1", into: app.textFields["kokoro-address"])
+        tap("connect")
+        XCTAssertTrue(app.staticTexts["voice-connected"].waitForExistence(timeout: 10), "no connection to the pretend Kokoro")
+        tap("voice-bf_emma")
+        tap("voice-theme")
+        shot("15-kokoro")
+        tap("ElevenLabs")
+        type("bad", into: app.secureTextFields["eleven-key"])
+        tap("save-key")
+        XCTAssertTrue(app.staticTexts["voice-trouble"].waitForExistence(timeout: 10), "a wrong key should be reported")
+        shot("16-eleven-bad-key")
+        tap("remove-key")
+        type("good", into: app.secureTextFields["eleven-key"])
+        tap("save-key")
+        XCTAssertTrue(app.buttons["voice-abc123"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["8800 credits left this month"].waitForExistence(timeout: 10))
+        tap("voice-abc123")
+        shot("17-eleven")
+        for _ in 0..<2 where !app.buttons["Kokoro"].isHittable { app.swipeDown() }
+        tap("Kokoro")
+        XCTAssertTrue(app.staticTexts["voice-connected"].waitForExistence(timeout: 10))
+        tap("Done")
+        tap("New game")
+        addPlayer("Zanele")
+        shot("18-recording")
+        tap("start")
+        tap("toggle-input")
+        for _ in 0..<3 { tap("mult-1"); tap("key-1") }
+        sleep(3)
+        shot("19-heckled")
     }
 }

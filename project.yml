@@ -30,6 +30,8 @@ targets:
         # All four on iPad, which Split View and Stage Manager require.
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown]
         ITSAppUsesNonExemptEncryption: false
+        NSAppTransportSecurity: {NSAllowsLocalNetworking: true}
+        NSLocalNetworkUsageDescription: Flight Risk talks to the Kokoro voice server you set up at home.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: za.flightrisk

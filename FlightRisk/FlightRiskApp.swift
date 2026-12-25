@@ -10,7 +10,9 @@ struct FlightRiskApp: App {
             RootView()
                 .environmentObject(model)
                 .preferredColorScheme(.dark)
-                .onChange(of: phase) { if $0 == .active { model.keepAwake() } }
+                .onChange(of: phase) {
+                    if $0 == .active { model.keepAwake(); model.booth.retry(); model.prepareVoices() }
+                }
         }
     }
 }

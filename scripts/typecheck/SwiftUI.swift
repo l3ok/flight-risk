@@ -1,5 +1,6 @@
 // Declarations only: enough of SwiftUI (iOS 16.1) for the compiler to type-check the app on Linux. Nothing here runs.
 // Signatures copy Apple's. Add what the app starts using; leave out anything newer than iOS 16.1.
+@_exported import FoundationNetworking     // part of Foundation on Apple's systems
 @_exported import Foundation
 import CoreText
 private func none<T>() -> T { fatalError() }
@@ -53,6 +54,15 @@ public struct Toggle<L: View>: Prim {}
 extension Toggle where L == Text { public init<S: StringProtocol>(_ t: S, isOn: Binding<Bool>) {} }
 public struct TextField<L: View>: Prim {}
 extension TextField where L == Text { public init<S: StringProtocol>(_ t: S, text: Binding<String>) {} }
+public struct SecureField<L: View>: Prim {}
+extension SecureField where L == Text { public init<S: StringProtocol>(_ t: S, text: Binding<String>) {} }
+public struct ProgressView<L: View, V: View>: Prim {}
+extension ProgressView where L == EmptyView, V == EmptyView { public init() {}; public init<N: BinaryFloatingPoint>(value: N?, total: N = 1.0) {} }
+public struct Picker<L: View, S: Hashable, C: View>: Prim {}
+extension Picker where L == Text { public init<T: StringProtocol>(_ t: T, selection: Binding<S>, @ViewBuilder content: () -> C) {} }
+public protocol PickerStyle {}
+public struct SegmentedPickerStyle: PickerStyle {}
+extension PickerStyle where Self == SegmentedPickerStyle { public static var segmented: SegmentedPickerStyle { none() } }
 public struct ButtonRole { public static let cancel = ButtonRole(), destructive = ButtonRole() }
 public struct Button<L: View>: Prim { public init(action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> L) {} }
 extension Button where L == Text {
@@ -215,6 +225,7 @@ public protocol ObservableObject: AnyObject {}
 @propertyWrapper public struct AppStorage<V> { public init(wrappedValue: V, _ k: String) where V == Bool {}; public var wrappedValue: V { get { none() } nonmutating set {} }; public var projectedValue: Binding<V> { none() } }
 extension AppStorage where V == String { public init(wrappedValue: V, _ key: String) {} }
 @propertyWrapper @MainActor public struct StateObject<O: ObservableObject> { public init(wrappedValue: @autoclosure @escaping () -> O) {}; public var wrappedValue: O { none() } }
+@MainActor @propertyWrapper public struct ObservedObject<T: ObservableObject> { public init(wrappedValue: T) {}; public var wrappedValue: T { none() } }
 @propertyWrapper @MainActor public struct EnvironmentObject<O: ObservableObject> { public nonisolated init() {}; public var wrappedValue: O { none() }; public var projectedValue: Wrapper { none() }
     @dynamicMemberLookup public struct Wrapper { public subscript<T>(dynamicMember k: ReferenceWritableKeyPath<O, T>) -> Binding<T> { none() } } }
 
@@ -307,6 +318,7 @@ public struct _M: Prim {}
     public func presentationDetents(_ d: Set<PresentationDetent>) -> _M { none() }
     public func focused(_ b: FocusState<Bool>.Binding) -> _M { none() }
     public func autocorrectionDisabled(_ b: Bool = true) -> _M { none() }
+    public func pickerStyle<S: PickerStyle>(_ s: S) -> _M { none() }
     public func submitLabel(_ l: SubmitLabel) -> _M { none() }
     public func preferredColorScheme(_ c: ColorScheme?) -> _M { none() }
     public func environment<V>(_ k: WritableKeyPath<EnvironmentValues, V>, _ v: V) -> _M { none() }

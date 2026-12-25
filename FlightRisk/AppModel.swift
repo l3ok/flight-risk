@@ -24,6 +24,7 @@ final class AppModel: ObservableObject {
         didSet {
             UserDefaults.standard.set(themeID, forKey: "theme")
             say(gerald.line(.greeting, narrator: theme.narrator, gentle: gentle))
+            prepareVoices()
         }
     }
     var theme: Theme { Theme.named(themeID) }
@@ -38,6 +39,10 @@ final class AppModel: ObservableObject {
 
     private var gerald = Commentator(seed: UInt64.random(in: 0 ... .max))
     private let audio = SoundBoard()
+    /// Records lines with Kokoro or ElevenLabs.
+    let booth: VoiceBooth
+    /// Counts spoken lines, so one that arrives late can tell it's been overtaken.
+    private var turnToTalk = 0
     private let file: URL
 
     init() {
@@ -46,14 +51,16 @@ final class AppModel: ObservableObject {
         file = folder.appendingPathComponent("flightrisk.json")
         if testing {
             try? FileManager.default.removeItem(at: file)
-            for key in ["keypad", "speaker", "theme"] { UserDefaults.standard.removeObject(forKey: key) }
+            for key in ["keypad", "speaker", "theme", "voice", "gentle"] + VoiceBooth.settings { UserDefaults.standard.removeObject(forKey: key) }
         }
+        booth = VoiceBooth(testing: testing)
         save = SaveData.load(from: file)
         let id = UserDefaults.standard.string(forKey: "theme") ?? Theme.pub.id
         themeID = id
         var teller = Commentator(seed: UInt64.random(in: 0 ... .max))
         quip = teller.line(.greeting, narrator: Theme.named(id).narrator,
                            gentle: UserDefaults.standard.bool(forKey: "gentle"))
+        prepareVoices()
     }
 
     var match: Match? { save.match }
@@ -70,18 +77,29 @@ final class AppModel: ObservableObject {
         let p = Player(name: name, avatar: avatar)
         save.roster.append(p)
         persist()
+        prepareVoices()
         return p
     }
 
     func updatePlayer(_ p: Player) {
+        let old = save.roster.first { $0.id == p.id }?.name
         save.update(p)
         persist()
+        dropClips(of: old)
+        prepareVoices()
     }
 
     /// Their records stay in the hall of fame.
     func deletePlayer(_ p: Player) {
         save.roster.removeAll { $0.id == p.id }
         persist()
+        dropClips(of: p.name)
+        prepareVoices()
+    }
+
+    /// Unless someone else goes by the same name.
+    private func dropClips(of name: String?) {
+        if let name, !save.roster.contains(where: { $0.name == name }) { booth.forget(name) }
     }
 
     /// For the odd game that was only somebody testing the buttons.
@@ -97,10 +115,59 @@ final class AppModel: ObservableObject {
         speaker = id
         voiceOn = true
         audio.recast()
+        turnToTalk += 1
         audio.say(gerald.line(.greeting, narrator: theme.narrator, gentle: gentle), speaker: id, theme: theme)
     }
 
-    func hush() { audio.hush() }
+    /// The same for a Kokoro or ElevenLabs voice.
+    func audition(_ voice: CloudVoice?) {
+        booth.choose(voice?.id ?? "")
+        voiceOn = true
+        turnToTalk += 1
+        let ticket = turnToTalk
+        audio.stopTalking()
+        let line = gerald.line(.greeting, narrator: theme.narrator, gentle: gentle)
+        Task {
+            // ElevenLabs has free samples; no sense paying to hear one.
+            let url = voice?.preview != nil ? await booth.sample(voice!) : await booth.clip(line, about: [], theme: theme, within: 20)
+            if let url, ticket == turnToTalk { audio.play(clip: url) }
+        }
+    }
+
+    /// Recording waits until the settings are closed, so trying out voices doesn't start a batch for each.
+    func settingsOpened() { booth.pause() }
+
+    func settingsClosed() {
+        hush()
+        prepareVoices()
+    }
+
+    func prepareVoices() {
+        guard voiceOn else { return booth.pause() }
+        booth.prepare(for: save.roster.map(\.name), theme: theme, gentle: gentle)
+    }
+
+    func hush() {
+        turnToTalk += 1
+        audio.hush()
+    }
+
+    /// A recording if there is one or it can be made in time, otherwise the Apple voice.
+    private func speak(_ text: String, names: [String], after: TimeInterval) {
+        turnToTalk += 1
+        let ticket = turnToTalk, theme = self.theme
+        audio.stopTalking()
+        guard booth.engine != .apple else { return audio.say(text, speaker: speaker, theme: theme, after: after) }
+        if let url = booth.ready(text, theme: theme), audio.play(clip: url, after: after) { return }
+        let asked = Date()
+        Task {
+            let url = await booth.clip(text, about: names.filter { text.contains($0) }, theme: theme, within: after + 1.4)
+            guard ticket == turnToTalk else { return }      // still saved for next time
+            let left = max(0, after - Date().timeIntervalSince(asked))
+            if let url, audio.play(clip: url, after: left) { return }
+            audio.say(text, speaker: speaker, theme: theme, after: left)
+        }
+    }
 
     // MARK: - Playing
 
@@ -114,7 +181,8 @@ final class AppModel: ObservableObject {
         taps = [:]
         say(gerald.line(.start, name: players[0].name, narrator: theme.narrator, gentle: gentle))
         screen = .play
-        audio.hush()
+        hush()
+        if voiceOn { booth.wake() }
         if soundsOn {
             audio.warm(theme.id)
             audio.play("pop", theme: theme.id)
@@ -155,12 +223,13 @@ final class AppModel: ObservableObject {
         if hapticsOn { audio.buzz(strong: events.contains { [.win, .bust, .maximum, .eliminated, .shanghai].contains($0.kind) }) }
 
         if voiceOn {
+            booth.giveWay()
             // Leave the effect room for its punchline.
             let wait = soundsOn && effect != nil ? 0.9 : 0.25
             if let remark {
-                audio.say(remark, speaker: speaker, theme: theme, after: wait)
+                speak(remark, names: names, after: wait)
             } else if turnEnded, m.config.kind != .killer, m.config.kind != .clock, let t = m.state.lastTurn {
-                audio.say("\(names[thrower]), \(t.points)", speaker: speaker, theme: theme, after: wait)
+                speak("\(names[thrower]), \(t.points)", names: names, after: wait)
             }
         }
     }
@@ -174,7 +243,7 @@ final class AppModel: ObservableObject {
         mood = .shocked
         splash = nil
         say(gerald.line(.undo, narrator: theme.narrator, gentle: gentle))
-        audio.hush()
+        hush()
         if soundsOn { audio.play("pop", theme: theme.id) }
     }
 

@@ -30,6 +30,10 @@ let package = Package(
                 .landscapeRight(.when(deviceFamilies: [.pad])),
                 .landscapeLeft(.when(deviceFamilies: [.pad])),
                 .portraitUpsideDown(.when(deviceFamilies: [.pad]))
+            ],
+            capabilities: [
+                .appTransportSecurity(configuration: .init(allowsLocalNetworking: true)),
+                .localNetwork(purposeString: "Flight Risk talks to the Kokoro voice server you set up at home.")
             ]
         )
     ],

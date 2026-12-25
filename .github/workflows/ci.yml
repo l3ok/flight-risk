@@ -65,8 +65,14 @@ jobs:
       - name: Tour the app
         run: |
           set -o pipefail
+          python3 scripts/pretend_voices.py 8880 > "$RUNNER_TEMP/voices.log" &
           xcodebuild test-without-building -project FlightRisk.xcodeproj -scheme FlightRisk -destination "id=$SIM_UDID" \
             -derivedDataPath "$RUNNER_TEMP/dd" -resultBundlePath "$RUNNER_TEMP/tour.xcresult" CODE_SIGNING_ALLOWED=NO | tail -60
+      - name: Lines were recorded before they were needed
+        run: |
+          grep -c '"/v1/audio/speech"' "$RUNNER_TEMP/voices.log"
+          test "$(grep '"/v1/audio/speech"' "$RUNNER_TEMP/voices.log" | grep -c Zanele)" -gt 20
+          grep '"/v1/audio/speech"' "$RUNNER_TEMP/voices.log" | sed 's/.*"input": "\([^"]*\)".*/\1/' | tail -5
       - name: Export screenshots
         if: always()
         run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/tour.xcresult" --output-path "$RUNNER_TEMP/shots" || true
