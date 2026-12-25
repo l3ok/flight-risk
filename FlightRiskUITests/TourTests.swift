@@ -40,15 +40,12 @@ final class TourTests: XCTestCase {
     private func addPlayer(_ name: String) {
         tap("add-player")
         let field = app.textFields["name"]
-        if !field.waitForExistence(timeout: 5) {
-            // Scrolling can leave the button at the edge of the bar along the bottom, which then gets the tap.
-            shot("add-player-missed")
-            app.swipeUp()
-            tap("add-player")
-        }
         XCTAssertTrue(field.waitForExistence(timeout: 5), "no form to add \(name)")
         field.tap()
         field.typeText(name)
+        // A new iPhone's keyboard explains itself once, on top of everything.
+        let tip = app.buttons["Continue"].firstMatch
+        if tip.exists { tip.tap() }
         tap("save-player")
     }
 
