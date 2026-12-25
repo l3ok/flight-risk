@@ -31,6 +31,7 @@ final class TourTests: XCTestCase {
         // Lists only build what's near the screen, so a button further down doesn't exist until we scroll to it.
         if !b.waitForExistence(timeout: 3) || !b.isHittable {
             for _ in 0..<6 where !(b.exists && b.isHittable) { app.swipeUp() }
+            for _ in 0..<9 where !(b.exists && b.isHittable) { app.swipeDown() }
         }
         XCTAssertTrue(b.exists, "no button \(id)")
         b.tap()
@@ -159,7 +160,6 @@ final class TourTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["8800 credits left this month"].waitForExistence(timeout: 10))
         tap("voice-abc123")
         shot("17-eleven")
-        for _ in 0..<2 where !app.buttons["Kokoro"].isHittable { app.swipeDown() }
         tap("Kokoro")
         XCTAssertTrue(app.staticTexts["voice-connected"].waitForExistence(timeout: 10))
         tap("Done")

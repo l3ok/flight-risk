@@ -24,8 +24,7 @@ jobs:
           set -o pipefail
           python3 scripts/make_playground.py
           cd dist/FlightRisk.swiftpm
-          xcodebuild -list
-          xcodebuild build -scheme "Flight Risk" -destination 'generic/platform=iOS Simulator' \
+          xcodebuild build -scheme FlightRisk -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO | tail -60
           find "$RUNNER_TEMP/dd/Build/Products" -name '*.app' -maxdepth 3 -print -exec plutil -p {}/Info.plist \;
 
