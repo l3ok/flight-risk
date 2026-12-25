@@ -129,6 +129,11 @@ public struct GameState: Equatable, Sendable {
         }
     }
 
+    /// True when any part of the numbers in `aims` will do, false when only those exact beds will.
+    public var aimsAtWholeNumbers: Bool {
+        aims.allSatisfy { aims.contains(.single($0.number)) && aims.contains(.double($0.number)) }
+    }
+
     /// Everyone from best to worst, winners first.
     public var ranking: [Int] {
         let rest = players.indices.filter { !winners.contains($0) }

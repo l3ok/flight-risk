@@ -6,6 +6,9 @@ public enum Checkout {
         (1...20).reversed().map(Dart.treble) + (1...20).reversed().map(Dart.single) + [.outerBull, .bull]
         + (1...20).reversed().map(Dart.double)
 
+    private static let singles = (1...20).map(Dart.single)
+    private static let trebles = (1...20).map(Dart.treble)
+
     public static func route(_ score: Int, darts: Int, doubleOut: Bool) -> [Dart]? {
         guard score > 0, darts > 0, score <= 60 * darts else { return nil }
         // Single-out finishes prefer the easiest dart, a plain single.
@@ -19,6 +22,14 @@ public enum Checkout {
 
     private static func search(_ score: Int, _ count: Int, _ finals: [Dart]) -> [Dart]? {
         if count == 1 { return finals.first { $0.score == score }.map { [$0] } }
+        if count == 2 {
+            // The way people play it: an easy single, or else a treble, that leaves the friendliest double.
+            for (first, last) in [(singles, finals.filter { $0 != .bull }), (trebles, finals)] {
+                for end in last {
+                    if let d = first.first(where: { $0.score == score - end.score }) { return [d, end] }
+                }
+            }
+        }
         for d in setup where d.score < score {
             if let rest = search(score - d.score, count - 1, finals) { return [d] + rest }
         }

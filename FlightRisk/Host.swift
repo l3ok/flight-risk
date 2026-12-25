@@ -86,11 +86,14 @@ struct Banter: View {
                 SpeechBubble(text: model.quip, tail: .down, size: 18)
                 host.frame(width: size, height: size)
             }
+            // Long remarks shrink to fit; they mustn't squeeze the scores or resize the board between throws.
+            .frame(height: size + 95, alignment: .bottomLeading)
         } else {
             HStack(spacing: 14) {
                 host.frame(width: 84, height: 84)
                 SpeechBubble(text: model.quip)
             }
+            .frame(height: 92)
         }
     }
 

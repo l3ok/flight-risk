@@ -10,12 +10,18 @@ enum Tone { case plain, primary, go, danger, info, muted }
 
 /// Registers the bundled display fonts the first time one is needed.
 enum Fonts {
-    static let installed: Set<String> = {
+    /// The heaviest face of each family, by family name. Asked of the system, because Orbitron is a
+    /// variable font and what its weights are called is up to iOS.
+    static let faces: [String: String] = {
         for file in ["lilitaone", "orbitron", "pirataone", "creepster"] {
             if let url = Files.url(file, "ttf") { CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil) }
         }
-        let names = ["LilitaOne", "Orbitron-Black", "PirataOne-Regular", "Creepster-Regular"]
-        return Set(names.filter { UIFont(name: $0, size: 12) != nil })
+        var found: [String: String] = [:]
+        for family in ["Lilita One", "Orbitron", "Pirata One", "Creepster"] {
+            let names = UIFont.fontNames(forFamilyName: family)
+            found[family] = names.first { $0.hasSuffix("Black") } ?? names.first { $0.hasSuffix("Bold") } ?? names.first
+        }
+        return found
     }()
 }
 
@@ -39,7 +45,7 @@ struct Theme: Identifiable {
     let panelBottom: Color
     let edge: Color             // its frame
     let panelText: Color
-    let titleFont: String
+    let titleFont: String       // a family in `Fonts`
     let titleScale: CGFloat     // the display faces run big and small
     let design: Font.Design
     let pitch: Float
@@ -71,7 +77,7 @@ struct Theme: Identifiable {
 
     /// The theme's display face, for headings and buttons. Scores stay in the plain system font, which reads better.
     func title(_ size: CGFloat) -> Font {
-        if Fonts.installed.contains(titleFont) { return .custom(titleFont, fixedSize: size * titleScale) }
+        if let face = Fonts.faces[titleFont] { return .custom(face, fixedSize: size * titleScale) }
         return .system(size: size, weight: .black, design: .rounded)
     }
 
@@ -87,7 +93,7 @@ struct Theme: Identifiable {
         tomato: rgb(1.0, 0.35, 0.37), mint: rgb(0.18, 0.90, 0.66), sun: rgb(1.0, 0.82, 0.25), sky: rgb(0.30, 0.79, 0.94),
         boardDark: rgb(0.11, 0.08, 0.14), boardLight: rgb(0.96, 0.91, 0.78),
         panelTop: rgb(0.18, 0.25, 0.22), panelBottom: rgb(0.11, 0.15, 0.13), edge: rgb(0.54, 0.35, 0.20), panelText: rgb(1.0, 0.96, 0.86),
-        titleFont: "LilitaOne", titleScale: 1, design: .rounded, pitch: 1.1, rate: 0.5, confetti: ["🍺", "🎯", "🥜", "⭐️"],
+        titleFont: "Lilita One", titleScale: 1, design: .rounded, pitch: 1.1, rate: 0.5, confetti: ["🍺", "🎯", "🥜", "⭐️"],
         stamps: [.bust: "BUST!", .maximum: "ONE-EIGHTY!", .bullseye: "BULLSEYE!", .shanghai: "SHANGHAI!",
                  .eliminated: "BARRED!", .halved: "HALVED!", .threeMisses: "SHOCKING!", .missedCheckout: "CHOKED!"])
 
@@ -97,7 +103,7 @@ struct Theme: Identifiable {
         tomato: rgb(1.0, 0.30, 0.93), mint: rgb(0.13, 0.90, 1.0), sun: rgb(1.0, 0.91, 0.37), sky: rgb(0.62, 0.66, 1.0),
         boardDark: rgb(0.06, 0.03, 0.18), boardLight: rgb(0.25, 0.19, 0.48),
         panelTop: rgb(0.07, 0.04, 0.22), panelBottom: rgb(0.03, 0.02, 0.11), edge: rgb(0.13, 0.90, 1.0), panelText: rgb(0.82, 0.96, 1.0),
-        titleFont: "Orbitron-Black", titleScale: 0.84, design: .default, pitch: 0.6, rate: 0.52, confetti: ["✨", "👾", "🛸", "⚡️"],
+        titleFont: "Orbitron", titleScale: 0.84, design: .default, pitch: 0.6, rate: 0.52, confetti: ["✨", "👾", "🛸", "⚡️"],
         stamps: [.bust: "SYSTEM CRASH", .maximum: "WARP 180", .bullseye: "CORE BREACH", .shanghai: "SHANGHAI.EXE",
                  .eliminated: "DISINTEGRATED", .halved: "DATA LOSS", .threeMisses: "TOTAL FAILURE", .missedCheckout: "DOCKING FAILED"])
 
@@ -107,7 +113,7 @@ struct Theme: Identifiable {
         tomato: rgb(0.78, 0.29, 0.16), mint: rgb(0.20, 0.52, 0.46), sun: rgb(0.97, 0.74, 0.30), sky: rgb(0.52, 0.75, 0.88),
         boardDark: rgb(0.20, 0.11, 0.06), boardLight: rgb(0.93, 0.82, 0.58),
         panelTop: rgb(0.98, 0.91, 0.75), panelBottom: rgb(0.87, 0.76, 0.53), edge: rgb(0.42, 0.25, 0.11), panelText: rgb(0.17, 0.09, 0.05),
-        titleFont: "PirataOne-Regular", titleScale: 1.12, design: .serif, pitch: 0.75, rate: 0.46, confetti: ["🪙", "💎", "🦜", "⚓️"],
+        titleFont: "Pirata One", titleScale: 1.12, design: .serif, pitch: 0.75, rate: 0.46, confetti: ["🪙", "💎", "🦜", "⚓️"],
         stamps: [.bust: "SCUTTLED!", .maximum: "180 PIECES O' EIGHT!", .bullseye: "X MARKS THE SPOT!", .shanghai: "SHANGHAI'D!",
                  .eliminated: "DAVY JONES!", .halved: "PLUNDERED!", .threeMisses: "WALK THE PLANK!", .missedCheckout: "TREASURE LOST!"])
 
@@ -117,7 +123,7 @@ struct Theme: Identifiable {
         tomato: rgb(0.79, 0.55, 0.95), mint: rgb(0.66, 0.95, 0.50), sun: rgb(0.98, 0.80, 0.44), sky: rgb(0.55, 0.86, 0.80),
         boardDark: rgb(0.07, 0.13, 0.11), boardLight: rgb(0.70, 0.80, 0.72),
         panelTop: rgb(0.17, 0.26, 0.22), panelBottom: rgb(0.08, 0.14, 0.11), edge: rgb(0.44, 0.61, 0.51), panelText: rgb(0.86, 0.95, 0.90),
-        titleFont: "Creepster-Regular", titleScale: 1.05, design: .serif, pitch: 1.35, rate: 0.40, confetti: ["🦇", "🕯️", "💀", "🕸️"],
+        titleFont: "Creepster", titleScale: 1.05, design: .serif, pitch: 1.35, rate: 0.40, confetti: ["🦇", "🕯️", "💀", "🕸️"],
         stamps: [.bust: "DEAD BUST!", .maximum: "UNHOLY 180!", .bullseye: "THROUGH THE HEART!", .shanghai: "THE FULL CURSE!",
                  .eliminated: "BURIED!", .halved: "SLICED!", .threeMisses: "R.I.P.", .missedCheckout: "DEAD CLOSE!"])
 }

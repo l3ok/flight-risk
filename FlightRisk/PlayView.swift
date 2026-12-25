@@ -163,7 +163,7 @@ private struct InputArea: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .top) {
-            if match.players.count > 1 && !match.state.isOver && model.splash == nil {
+            if match.players.count > 1 && !match.state.isOver && match.state.turnDarts.isEmpty && model.splash == nil {
                 TurnBanner(player: match.players[match.state.current], current: match.state.current)
             }
         }
@@ -229,14 +229,17 @@ private struct Controls: View {
 /// This turn's three darts and what to do next.
 private struct TurnPanel: View {
     let match: Match
+    /// Keeps the last turn on show, faded, until the next dart. Not on a hero card, where they'd look like the new player's.
+    var showsLast = true
     @Environment(\.theme) private var theme
 
     var body: some View {
-        let darts = match.state.turnDarts
+        let fresh = match.state.turnDarts.isEmpty
+        let darts = fresh && showsLast ? match.state.lastTurn?.darts ?? [] : match.state.turnDarts
         VStack(spacing: 6) {
             HStack(spacing: 8) {
                 ForEach(0..<3, id: \.self) { i in
-                    DartSlot(label: i < darts.count ? darts[i].label : nil)
+                    DartSlot(label: i < darts.count ? darts[i].label : nil).opacity(fresh && i < darts.count ? 0.5 : 1)
                 }
             }
             Text(match.hint)
@@ -285,7 +288,7 @@ private struct HeroCard: View {
             }
             ScoreText(value: match.headline(i), size: scoreSize)
                 .accessibilityIdentifier("score-\(i)")
-            TurnPanel(match: match)
+            TurnPanel(match: match, showsLast: match.players.count == 1)
         }
         .padding(14)
         .panel(lit: true)

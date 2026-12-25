@@ -118,6 +118,14 @@ final class X01Tests: XCTestCase {
         }
         XCTAssertEqual(Checkout.route(40, darts: 1, doubleOut: true), [.double(20)])
         XCTAssertNil(Checkout.route(100, darts: 1, doubleOut: true))
+        // Sensible routes, not just valid ones: 41 used to be treble 13, double 1.
+        XCTAssertEqual(Checkout.route(41, darts: 3, doubleOut: true), [.single(1), .double(20)])
+        XCTAssertEqual(Checkout.route(60, darts: 3, doubleOut: true), [.single(20), .double(20)])
+        XCTAssertEqual(Checkout.route(100, darts: 3, doubleOut: true), [.treble(20), .double(20)])
+        XCTAssertEqual(Checkout.route(110, darts: 3, doubleOut: true), [.treble(20), .bull])
+        for n in 41...60 where n != 50 {
+            XCTAssertEqual(Checkout.route(n, darts: 2, doubleOut: true)?.first?.multiplier, 1, "\(n)")
+        }
         XCTAssertEqual(Checkout.route(20, darts: 3, doubleOut: false), [.single(20)])
     }
 }
@@ -302,6 +310,17 @@ final class AimTests: XCTestCase {
         v.play(.treble(2))
         XCTAssertEqual(numbers(v), [3], "nobody aims at the dead")
         XCTAssertTrue(match(.countUp, 1).state.aims.isEmpty)
+    }
+
+    func testOnlySomeGamesTakeAnyPartOfANumber() {
+        let x = match(.x01, 1) { $0.x01Start = 41 }
+        XCTAssertEqual(x.state.aims.count, 1)
+        XCTAssertEqual(x.state.aims.first?.multiplier, 1, "a single first")
+        XCTAssertFalse(x.state.aimsAtWholeNumbers, "the treble next to it would ruin the finish")
+        XCTAssertFalse(match(.x01, 1) { $0.doubleIn = true }.state.aimsAtWholeNumbers)
+        XCTAssertTrue(match(.cricket, 2).state.aimsAtWholeNumbers)
+        XCTAssertTrue(match(.killer, 2) { $0.casualKiller = true }.state.aimsAtWholeNumbers)
+        XCTAssertFalse(match(.killer, 2) { $0.casualKiller = false }.state.aimsAtWholeNumbers)
     }
 
     func testDartsStayInTheBoardUntilTheNextThrow() {

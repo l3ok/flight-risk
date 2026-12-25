@@ -81,7 +81,7 @@ struct BoardView: View {
             ZStack {
                 ZStack {
                     BoardFace()
-                    AimLayer(aims: match.state.aims)
+                    AimLayer(aims: match.state.aims, whole: match.state.aimsAtWholeNumbers)
                     ForEach(pins) { pin in
                         DartPin(unit: g.unit, slot: pin.slot).position(g.point(pin.x, pin.y))
                     }
@@ -274,6 +274,8 @@ private struct BoardFace: View {
 /// Lights up what the current player wants to hit.
 private struct AimLayer: View {
     let aims: Set<Dart>
+    /// Whole numbers count (cricket, the clock), so fade out the rest. Otherwise just mark the beds.
+    let whole: Bool
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -281,8 +283,6 @@ private struct AimLayer: View {
             guard !aims.isEmpty else { return }
             let g = BoardGeometry(size)
             let numbers = Set(aims.map(\.number))
-            // Whole numbers count (cricket, the clock), so fade out the rest. Otherwise just mark the beds.
-            let whole = numbers.allSatisfy { aims.contains(.single($0)) }
             guard whole else {
                 for d in aims {
                     let bed = g.bed(d)
