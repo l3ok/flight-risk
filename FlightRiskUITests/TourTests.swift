@@ -157,7 +157,7 @@ final class TourTests: XCTestCase {
         type("good", into: app.secureTextFields["eleven-key"])
         tap("save-key")
         XCTAssertTrue(app.buttons["voice-abc123"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["8800 credits left this month"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["8,800 credits left this month"].waitForExistence(timeout: 10))
         tap("voice-abc123")
         shot("17-eleven")
         tap("Kokoro")
