@@ -51,6 +51,26 @@ final class TourTests: XCTestCase {
         addPlayer("Thandi")
         addPlayer("Gary")
         shot("03-players")
+        addPlayer("Oops")
+        tap("edit-players")
+        shot("03a-editing")
+        tap("Edit Oops")
+        let name = app.textFields["name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertEqual(name.value as? String, "Oops")
+        name.tap()
+        name.typeText("ie")
+        shot("03b-edit-player")
+        tap("save-player")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Edit ' AND label CONTAINS 'ie'")).firstMatch.waitForExistence(timeout: 5), "the new name didn't stick")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Edit ' AND label CONTAINS 'ie'")).firstMatch.tap()
+        tap("delete-player")
+        let sure = app.alerts.buttons["Delete"]
+        XCTAssertTrue(sure.waitForExistence(timeout: 5))
+        sure.tap()
+        XCTAssertTrue(app.buttons["save-player"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Edit ' AND label CONTAINS 'ie'")).firstMatch.exists)
+        tap("edit-players")
         tap("start")
         shot("04-board")
         // A tap in the middle of the board is a bullseye.
@@ -76,8 +96,28 @@ final class TourTests: XCTestCase {
         for m in 1...3 { tap("mult-\(m)"); tap("key-1") }
         XCTAssertTrue(app.staticTexts["winner"].waitForExistence(timeout: 5))
         shot("10-winner")
+        // Twice more, to fill the hall of fame.
+        for _ in 0..<2 {
+            tap("Rematch")
+            for m in 1...3 { tap("mult-\(m)"); tap("key-1") }
+            XCTAssertTrue(app.staticTexts["winner"].waitForExistence(timeout: 5))
+        }
         tap("Main menu")
         tap("Hall of fame")
         shot("11-hall-of-fame")
+        app.swipeUp()
+        shot("11a-hall-of-fame-more")
+        tap("Done")
+        tap("Settings")
+        shot("12-settings")
+        tap("voice-theme")
+        app.swipeUp()
+        shot("13-voices")
+        tap("Done")
+        // Every theme's lettering and scenery.
+        for theme in ["neon", "pirate", "haunted"] {
+            tap("theme-\(theme)")
+            shot("14-\(theme)")
+        }
     }
 }

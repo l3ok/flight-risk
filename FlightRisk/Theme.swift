@@ -51,6 +51,7 @@ struct Theme: Identifiable {
     let titleFont: String       // a file in Fonts
     let titleScale: CGFloat     // the display faces run big and small
     let design: Font.Design
+    let accentCode: String      // where the narrator comes from, for the spoken voice
     let pitch: Float
     let rate: Float
     let confetti: [String]
@@ -96,7 +97,7 @@ struct Theme: Identifiable {
         tomato: rgb(1.0, 0.35, 0.37), mint: rgb(0.18, 0.90, 0.66), sun: rgb(1.0, 0.82, 0.25), sky: rgb(0.30, 0.79, 0.94),
         boardDark: rgb(0.11, 0.08, 0.14), boardLight: rgb(0.96, 0.91, 0.78),
         panelTop: rgb(0.18, 0.25, 0.22), panelBottom: rgb(0.11, 0.15, 0.13), edge: rgb(0.54, 0.35, 0.20), panelText: rgb(1.0, 0.96, 0.86),
-        titleFont: "lilitaone", titleScale: 1, design: .rounded, pitch: 1.1, rate: 0.5, confetti: ["🍺", "🎯", "🥜", "⭐️"],
+        titleFont: "lilitaone", titleScale: 1, design: .rounded, accentCode: "en-GB", pitch: 1, rate: 0.5, confetti: ["🍺", "🎯", "🥜", "⭐️"],
         stamps: [.bust: "BUST!", .maximum: "ONE-EIGHTY!", .bullseye: "BULLSEYE!", .shanghai: "SHANGHAI!",
                  .eliminated: "BARRED!", .halved: "HALVED!", .threeMisses: "SHOCKING!", .missedCheckout: "CHOKED!"])
 
@@ -106,7 +107,7 @@ struct Theme: Identifiable {
         tomato: rgb(1.0, 0.30, 0.93), mint: rgb(0.13, 0.90, 1.0), sun: rgb(1.0, 0.91, 0.37), sky: rgb(0.62, 0.66, 1.0),
         boardDark: rgb(0.06, 0.03, 0.18), boardLight: rgb(0.25, 0.19, 0.48),
         panelTop: rgb(0.07, 0.04, 0.22), panelBottom: rgb(0.03, 0.02, 0.11), edge: rgb(0.13, 0.90, 1.0), panelText: rgb(0.82, 0.96, 1.0),
-        titleFont: "orbitron", titleScale: 0.84, design: .default, pitch: 0.6, rate: 0.52, confetti: ["✨", "👾", "🛸", "⚡️"],
+        titleFont: "orbitron", titleScale: 0.84, design: .default, accentCode: "en-US", pitch: 0.8, rate: 0.52, confetti: ["✨", "👾", "🛸", "⚡️"],
         stamps: [.bust: "SYSTEM CRASH", .maximum: "WARP 180", .bullseye: "CORE BREACH", .shanghai: "SHANGHAI.EXE",
                  .eliminated: "DISINTEGRATED", .halved: "DATA LOSS", .threeMisses: "TOTAL FAILURE", .missedCheckout: "DOCKING FAILED"])
 
@@ -116,7 +117,7 @@ struct Theme: Identifiable {
         tomato: rgb(0.78, 0.29, 0.16), mint: rgb(0.20, 0.52, 0.46), sun: rgb(0.97, 0.74, 0.30), sky: rgb(0.52, 0.75, 0.88),
         boardDark: rgb(0.20, 0.11, 0.06), boardLight: rgb(0.93, 0.82, 0.58),
         panelTop: rgb(0.98, 0.91, 0.75), panelBottom: rgb(0.87, 0.76, 0.53), edge: rgb(0.42, 0.25, 0.11), panelText: rgb(0.17, 0.09, 0.05),
-        titleFont: "pirataone", titleScale: 1.12, design: .serif, pitch: 0.75, rate: 0.46, confetti: ["🪙", "💎", "🦜", "⚓️"],
+        titleFont: "pirataone", titleScale: 1.12, design: .serif, accentCode: "en-IE", pitch: 0.8, rate: 0.47, confetti: ["🪙", "💎", "🦜", "⚓️"],
         stamps: [.bust: "SCUTTLED!", .maximum: "180 PIECES O' EIGHT!", .bullseye: "X MARKS THE SPOT!", .shanghai: "SHANGHAI'D!",
                  .eliminated: "DAVY JONES!", .halved: "PLUNDERED!", .threeMisses: "WALK THE PLANK!", .missedCheckout: "TREASURE LOST!"])
 
@@ -126,7 +127,7 @@ struct Theme: Identifiable {
         tomato: rgb(0.79, 0.55, 0.95), mint: rgb(0.66, 0.95, 0.50), sun: rgb(0.98, 0.80, 0.44), sky: rgb(0.55, 0.86, 0.80),
         boardDark: rgb(0.07, 0.13, 0.11), boardLight: rgb(0.70, 0.80, 0.72),
         panelTop: rgb(0.17, 0.26, 0.22), panelBottom: rgb(0.08, 0.14, 0.11), edge: rgb(0.44, 0.61, 0.51), panelText: rgb(0.86, 0.95, 0.90),
-        titleFont: "creepster", titleScale: 1.05, design: .serif, pitch: 1.35, rate: 0.40, confetti: ["🦇", "🕯️", "💀", "🕸️"],
+        titleFont: "creepster", titleScale: 1.05, design: .serif, accentCode: "en-AU", pitch: 1.15, rate: 0.43, confetti: ["🦇", "🕯️", "💀", "🕸️"],
         stamps: [.bust: "DEAD BUST!", .maximum: "UNHOLY 180!", .bullseye: "THROUGH THE HEART!", .shanghai: "THE FULL CURSE!",
                  .eliminated: "BURIED!", .halved: "SLICED!", .threeMisses: "R.I.P.", .missedCheckout: "DEAD CLOSE!"])
 }

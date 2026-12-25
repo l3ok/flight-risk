@@ -7,7 +7,11 @@ struct SetupView: View {
     @State private var config = GameConfig(kind: .x01)
     /// Selected players in throwing order.
     @State private var picked: [UUID] = []
-    @State private var adding = false
+    /// The open player form, if any.
+    @State private var form: PlayerForm?
+    /// While on, tapping a player opens them instead of seating them.
+    @State private var editing = false
+    @State private var goner: Player?
     @State private var confirmDiscard = false
 
     private var players: [Player] { picked.compactMap { id in model.save.roster.first { $0.id == id } } }
@@ -70,16 +74,33 @@ struct SetupView: View {
                 picked = m.players.map(\.id).filter { id in model.save.roster.contains { $0.id == id } }
             }
         }
-        .sheet(isPresented: $adding) {
-            AddPlayerView { name, avatar in
-                let p = model.addPlayer(name: name, avatar: avatar)
-                if picked.count < GameKind.maxPlayers { picked.append(p.id) }
+        .sheet(item: $form) { form in
+            EditPlayerView(player: form.player) { name, avatar in
+                if var p = form.player {
+                    p.name = name; p.avatar = avatar
+                    model.updatePlayer(p)
+                } else {
+                    let p = model.addPlayer(name: name, avatar: avatar)
+                    if picked.count < GameKind.maxPlayers { picked.append(p.id) }
+                }
+            } delete: {
+                if let p = form.player { remove(p) }
             }
         }
         .alert("Bin the unfinished game?", isPresented: $confirmDiscard) {
             Button("Bin it and start", role: .destructive) { begin() }
             Button("Keep it", role: .cancel) {}
         }
+        .alert("Delete \(goner?.name ?? "them")?", isPresented: Binding(get: { goner != nil }, set: { if !$0 { goner = nil } })) {
+            Button("Delete", role: .destructive) { if let goner { remove(goner) } }
+            Button("Keep them", role: .cancel) {}
+        } message: { Text(EditPlayerView.warning) }
+    }
+
+    private func remove(_ p: Player) {
+        picked.removeAll { $0 == p.id }
+        model.deletePlayer(p)
+        if model.save.roster.isEmpty { editing = false }
     }
 
     private func begin() { model.start(config, players: players) }
@@ -96,26 +117,35 @@ struct SetupView: View {
 
     private var crew: some View {
         VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Who's throwing?").font(theme.title(27))
-                Text(model.save.roster.isEmpty ? "Nobody yet. Add your first victim." : "Tap in throwing order. Hold one to remove them.")
-                    .font(.footnote.weight(.semibold))
-                    .opacity(0.8)
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Who's throwing?").font(theme.title(27))
+                    Text(model.save.roster.isEmpty ? "Nobody yet. Add your first victim."
+                         : editing ? "Tap someone to rename or delete them." : "Tap in throwing order.")
+                        .font(.footnote.weight(.semibold))
+                        .opacity(0.8)
+                }
+                Spacer()
+                if !model.save.roster.isEmpty {
+                    Chip(label: editing ? "Done" : "Edit", on: editing) { editing.toggle() }
+                        .frame(width: 84)
+                        .accessibilityIdentifier("edit-players")
+                }
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 14) {
                 ForEach(model.save.roster) { p in
                     let seat = picked.firstIndex(of: p.id)
-                    Button { toggle(p) } label: { Token(player: p, seat: seat) }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(seat.map { "\(p.name), throws number \($0 + 1)" } ?? "\(p.name), sitting out")
-                        .contextMenu {
-                            Button("Remove player", role: .destructive) {
-                                picked.removeAll { $0 == p.id }
-                                model.deletePlayer(p)
-                            }
-                        }
+                    Button { if editing { form = PlayerForm(player: p) } else { toggle(p) } } label: {
+                        Token(player: p, seat: seat, editing: editing)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(editing ? "Edit \(p.name)" : seat.map { "\(p.name), throws number \($0 + 1)" } ?? "\(p.name), sitting out")
+                    .contextMenu {
+                        Button("Edit") { form = PlayerForm(player: p) }
+                        Button("Delete", role: .destructive) { goner = p }
+                    }
                 }
-                Button { adding = true } label: { AddToken() }
+                Button { form = PlayerForm(player: nil) } label: { AddToken() }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Add player")
                     .accessibilityIdentifier("add-player")
@@ -138,6 +168,7 @@ struct SetupView: View {
 private struct Token: View {
     let player: Player
     let seat: Int?
+    let editing: Bool
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -148,8 +179,8 @@ private struct Token: View {
                 .background(Circle().fill(theme.panelText.opacity(0.14)))
                 .overlay(Circle().stroke(seat == nil ? theme.panelText.opacity(0.4) : theme.accent, lineWidth: 4))
                 .overlay(alignment: .topTrailing) {
-                    if let seat {
-                        Text(String(seat + 1))
+                    if editing || seat != nil {
+                        badge
                             .font(theme.title(19))
                             .foregroundStyle(theme.ink)
                             .frame(width: 32, height: 32)
@@ -160,8 +191,12 @@ private struct Token: View {
                 }
             Text(player.name).font(.subheadline.weight(.heavy)).lineLimit(1).minimumScaleFactor(0.7)
         }
-        .opacity(seat == nil ? 0.55 : 1)
+        .opacity(seat == nil && !editing ? 0.55 : 1)
         .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var badge: some View {
+        if editing { Image(systemName: "pencil") } else if let seat { Text(String(seat + 1)) }
     }
 }
 
@@ -272,15 +307,33 @@ private struct GameDetail: View {
     }
 }
 
-struct AddPlayerView: View {
+/// Which player the form is for; nil makes a new one.
+struct PlayerForm: Identifiable {
+    let player: Player?
+    var id: String { player?.id.uuidString ?? "new" }
+}
+
+struct EditPlayerView: View {
+    static let warning = "Their records stay in the hall of fame."
+    let player: Player?
+    let done: (String, String) -> Void
+    let delete: () -> Void
     @Environment(\.theme) private var theme
-    let add: (String, String) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var avatar = AddPlayerView.avatars.randomElement()!
+    @State private var name: String
+    @State private var avatar: String
+    @State private var confirming = false
     @FocusState private var typing: Bool
 
-    static let avatars = ["🐸", "🦆", "🦄", "🐙", "🦖", "🐝", "🦊", "🐼", "🦩", "🐌", "👽", "🤠", "🧙", "🥷", "🤖", "👻", "🌵", "🍕"]
+    init(player: Player?, done: @escaping (String, String) -> Void, delete: @escaping () -> Void) {
+        self.player = player
+        self.done = done
+        self.delete = delete
+        _name = State(initialValue: player?.name ?? "")
+        _avatar = State(initialValue: player?.avatar ?? Self.avatars.randomElement()!)
+    }
+
+    static let avatars = ["🐸", "🦆", "🦄", "🐙", "🦖", "🐝", "🦊", "🐼", "🦩", "🐌", "👽", "🤠", "🧙", "🥷", "🤖", "👻", "🌵", "🍕", "🐔", "🦈", "🐷", "🦉", "🎃", "🤡"]
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespaces) }
 
@@ -307,24 +360,33 @@ struct AddPlayerView: View {
                                 .background(Circle().fill(a == avatar ? theme.sun : .clear))
                         }
                     }
-                    Button("Add them", action: save)
+                    Button(player == nil ? "Add them" : "Save", action: save)
                         .buttonStyle(BigButtonStyle(height: 64))
                         .disabled(trimmed.isEmpty)
                         .accessibilityIdentifier("save-player")
+                    if player != nil {
+                        Button("Delete player") { typing = false; confirming = true }
+                            .buttonStyle(BigButtonStyle(tone: .danger, height: 52))
+                            .accessibilityIdentifier("delete-player")
+                    }
                 }
                 .padding(20)
             }
             .background(theme.background.ignoresSafeArea())
-            .navigationTitle("Fresh meat")
+            .navigationTitle(player == nil ? "Fresh meat" : "Identity crisis")
             .toolbar { Button("Cancel") { dismiss() } }
-            .onAppear { typing = true }
+            .onAppear { typing = player == nil }
+            .alert("Delete \(player?.name ?? "them")?", isPresented: $confirming) {
+                Button("Delete", role: .destructive) { delete(); dismiss() }
+                Button("Keep them", role: .cancel) {}
+            } message: { Text(Self.warning) }
         }
         .presentationDetents([.large])
     }
 
     private func save() {
         guard !trimmed.isEmpty else { return }
-        add(String(trimmed.prefix(14)), avatar)
+        done(String(trimmed.prefix(14)), avatar)
         dismiss()
     }
 }

@@ -198,8 +198,8 @@ public struct AccessibilityTraits: OptionSet { public let rawValue: Int; public 
 public struct AccessibilityChildBehavior { public static let ignore = Self(), combine = Self() }
 
 // MARK: State
-@propertyWrapper public struct State<V> { public init(wrappedValue: V) {}; public var wrappedValue: V { get { none() } nonmutating set {} }; public var projectedValue: Binding<V> { none() } }
-@propertyWrapper @dynamicMemberLookup public struct Binding<V> { public init(projectedValue: Binding<V>) {}; public var wrappedValue: V { get { none() } nonmutating set {} }; public var projectedValue: Binding<V> { self }
+@propertyWrapper public struct State<V> { public init(wrappedValue: V) {}; public init(initialValue: V) {}; public var wrappedValue: V { get { none() } nonmutating set {} }; public var projectedValue: Binding<V> { none() } }
+@propertyWrapper @dynamicMemberLookup public struct Binding<V> { public init(projectedValue: Binding<V>) {}; public init(get: @escaping () -> V, set: @escaping (V) -> Void) {}; public var wrappedValue: V { get { none() } nonmutating set {} }; public var projectedValue: Binding<V> { self }
     public subscript<T>(dynamicMember k: WritableKeyPath<V, T>) -> Binding<T> { none() } }
 @propertyWrapper public struct GestureState<V> { public init(wrappedValue: V) {}; public var wrappedValue: V { none() }; public var projectedValue: GestureState<V> { self } }
 @propertyWrapper public struct FocusState<V: Hashable> { public init() where V == Bool {}; public var wrappedValue: V { get { none() } nonmutating set {} }
@@ -213,6 +213,7 @@ public struct EnvironmentValues { public subscript<K: EnvironmentKey>(k: K.Type)
 public protocol ObservableObject: AnyObject {}
 @propertyWrapper public struct Published<V> { public init(wrappedValue: V) {}; public var wrappedValue: V { get { none() } set {} } }
 @propertyWrapper public struct AppStorage<V> { public init(wrappedValue: V, _ k: String) where V == Bool {}; public var wrappedValue: V { get { none() } nonmutating set {} }; public var projectedValue: Binding<V> { none() } }
+extension AppStorage where V == String { public init(wrappedValue: V, _ key: String) {} }
 @propertyWrapper @MainActor public struct StateObject<O: ObservableObject> { public init(wrappedValue: @autoclosure @escaping () -> O) {}; public var wrappedValue: O { none() } }
 @propertyWrapper @MainActor public struct EnvironmentObject<O: ObservableObject> { public nonisolated init() {}; public var wrappedValue: O { none() }; public var projectedValue: Wrapper { none() }
     @dynamicMemberLookup public struct Wrapper { public subscript<T>(dynamicMember k: ReferenceWritableKeyPath<O, T>) -> Binding<T> { none() } } }
@@ -289,6 +290,10 @@ public struct _M: Prim {}
     public func onSubmit(_ f: @escaping () -> Void) -> _M { none() }
     public func onChange<V: Equatable>(of v: V, perform: @escaping (V) -> Void) -> _M { none() }
     public func task<T: Equatable>(id: T, priority: TaskPriority = .userInitiated, _ f: @escaping @MainActor @Sendable () async -> Void) -> _M { none() }
+    public func task(priority: TaskPriority = .userInitiated, _ f: @escaping @MainActor @Sendable () async -> Void) -> _M { none() }
+    public func onDisappear(perform: (() -> Void)? = nil) -> _M { none() }
+    public func sheet<I: Identifiable, C: View>(item: Binding<I?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (I) -> C) -> _M { none() }
+    public func alert<S: StringProtocol, A: View, M: View>(_ t: S, isPresented: Binding<Bool>, @ViewBuilder actions: () -> A, @ViewBuilder message: () -> M) -> _M { none() }
     public func sheet<C: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> C) -> _M { none() }
     public func alert<S: StringProtocol, A: View>(_ t: S, isPresented: Binding<Bool>, @ViewBuilder actions: () -> A) -> _M { none() }
     public func contextMenu<C: View>(@ViewBuilder menuItems: () -> C) -> _M { none() }

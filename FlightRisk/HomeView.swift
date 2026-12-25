@@ -3,7 +3,7 @@ import SwiftUI
 
 struct HomeView: View {
     @State private var showSettings = false
-    @State private var showStats = false
+    @State private var showHall = false
 
     var body: some View {
         Adaptive {
@@ -43,12 +43,12 @@ struct HomeView: View {
             .padding(20)
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
-        .sheet(isPresented: $showStats) { StatsView() }
+        .sheet(isPresented: $showHall) { HallOfFameView() }
     }
 
     private var icons: some View {
         HStack(spacing: 10) {
-            Button { showStats = true } label: { Image(systemName: "trophy.fill") }
+            Button { showHall = true } label: { Image(systemName: "trophy.fill") }
                 .buttonStyle(GhostButtonStyle(width: 56, height: 50))
                 .accessibilityLabel("Hall of fame")
             Button { showSettings = true } label: { Image(systemName: "gearshape.fill") }
@@ -209,66 +209,141 @@ struct SettingsView: View {
                 .listRowBackground(theme.ink.opacity(0.55))
                 Section {
                     Toggle("Sound effects", isOn: model.$soundsOn)
-                    Toggle("Read the heckling out loud", isOn: model.$voiceOn)
                     Toggle("Buzzes", isOn: model.$hapticsOn)
                 } header: { SheetHeading("Noise") } footer: {
                     Text("Sounds follow the ringer switch and play alongside your music.").foregroundStyle(theme.cream.opacity(0.8))
                 }
                 .listRowBackground(theme.ink.opacity(0.55))
+                VoiceSections()
             }
             .modifier(ThemedSheet())
             .navigationTitle("Settings")
             .toolbar { Button("Done") { dismiss() } }
+            .onDisappear { model.hush() }
         }
     }
 }
 
-struct StatsView: View {
+/// Who reads the scores and insults out loud. Tapping one makes it speak.
+private struct VoiceSections: View {
+    @Environment(\.theme) private var theme
+    @EnvironmentObject var model: AppModel
+    @State private var speakers: [Speaker] = []
+
+    var body: some View {
+        Section {
+            Toggle("Read the heckling out loud", isOn: model.$voiceOn)
+            row(id: "", name: "Match the theme", detail: "\(theme.host) and friends")
+        } header: { SheetHeading("Voice") } footer: {
+            Text("Tap a voice to hear it. For far more natural ones, download an Enhanced or Premium English voice in the iPad's Settings, under Accessibility, then Read & Speak (or Spoken Content), then Voices. It will turn up here.")
+                .foregroundStyle(theme.cream.opacity(0.8))
+        }
+        .listRowBackground(theme.ink.opacity(0.55))
+        .task { speakers = await Task.detached { Speaker.all() }.value }
+        ForEach(Speaker.Kind.allCases, id: \.self) { kind in
+            let some = speakers.filter { $0.kind == kind }
+            if !some.isEmpty {
+                Section {
+                    ForEach(some) { s in
+                        row(id: s.id, name: s.name, detail: s.accent + ["", ", enhanced", ", premium"][s.quality])
+                    }
+                } header: { SheetHeading(kind.rawValue) }
+                .listRowBackground(theme.ink.opacity(0.55))
+            }
+        }
+    }
+
+    private func row(id: String, name: String, detail: String) -> some View {
+        let chosen = model.speaker == id
+        return Button { model.audition(id) } label: {
+            HStack {
+                Image(systemName: chosen ? "checkmark.circle.fill" : "speaker.wave.2.fill")
+                    .foregroundStyle(chosen ? theme.sun : theme.cream.opacity(0.5))
+                    .frame(width: 30)
+                Text(name).font(.body.weight(.bold))
+                Spacer()
+                Text(detail).font(.subheadline).opacity(0.75)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id.isEmpty ? "voice-theme" : "voice-\(id)")
+    }
+}
+
+/// The three best performances at every game.
+struct HallOfFameView: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        let tables = model.save.hallOfFame()
         NavigationStack {
-            List {
-                if model.save.history.isEmpty {
-                    Text("No games finished yet. The hall is empty and echoey.").listRowBackground(theme.ink.opacity(0.55))
-                } else {
-                    Section {
-                        ForEach(model.save.roster) { p in
-                            let s = model.save.stats(for: p.id)
-                            HStack {
-                                Text("\(p.avatar) \(p.name)")
-                                Spacer()
-                                VStack(alignment: .trailing) {
-                                    Text("\(s.won) won of \(s.played)").bold()
-                                    if s.bestAverage > 0 {
-                                        Text("best avg \(s.bestAverage, specifier: "%.1f")").font(.caption)
-                                    }
-                                }
-                            }
-                        }
-                    } header: { SheetHeading("Players") }
-                    .listRowBackground(theme.ink.opacity(0.55))
-                    Section {
-                        ForEach(model.save.history.prefix(30)) { r in
-                            VStack(alignment: .leading) {
-                                Text("\(r.kind.emoji) \(r.kind.title): \(Self.winners(r))").bold()
-                                Text(r.date, style: .date).font(.caption)
-                            }
-                        }
-                    } header: { SheetHeading("Recent games") }
-                    .listRowBackground(theme.ink.opacity(0.55))
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 16, alignment: .top)], spacing: 16) {
+                    ForEach(GameKind.allCases) { kind in
+                        GameRecords(kind: kind, tables: tables.filter { $0.kind == kind })
+                    }
                 }
+                Text("Races count the darts it took to win, the rest count points. Hold a record to strike it off.")
+                    .font(.footnote.weight(.semibold))
+                    .opacity(0.8)
+                    .padding(.top, 8)
             }
+            .padding(.horizontal, 18)
             .modifier(ThemedSheet())
             .navigationTitle("Hall of fame")
             .toolbar { Button("Done") { dismiss() } }
         }
     }
+}
 
-    private static func winners(_ r: MatchResult) -> String {
-        let names = r.players.filter { r.winners.contains($0.id) }.map(\.name).joined(separator: " & ")
-        return r.winners.count > 1 ? "draw, \(names)" : "\(names) won"
+private struct GameRecords: View {
+    let kind: GameKind
+    let tables: [RecordTable]
+    @Environment(\.theme) private var theme
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                if let art = Files.image("game_\(kind.rawValue)", "png") {
+                    Image(uiImage: art).resizable().scaledToFit().frame(width: 44, height: 44)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(kind.title).font(theme.title(23)).foregroundStyle(theme.accent)
+                    Text(kind.isRace ? "Fewest darts to win" : "Highest score").font(.caption.weight(.bold)).opacity(0.75)
+                }
+            }
+            if tables.isEmpty {
+                Text("No records yet. Shocking.").font(.subheadline.weight(.semibold)).opacity(0.7).padding(.vertical, 6)
+            }
+            ForEach(tables) { t in
+                Text(t.variant).font(.subheadline.weight(.heavy)).opacity(0.85).padding(.top, 2)
+                ForEach(Array(t.records.enumerated()), id: \.element.id) { place, r in row(place, r) }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .panel()
+    }
+
+    private func row(_ place: Int, _ r: Record) -> some View {
+        HStack(spacing: 8) {
+            Text(["🥇", "🥈", "🥉"][min(place, 2)]).font(.title2)
+            Text(r.player.avatar).font(.title2)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(r.player.name).font(.headline.weight(.heavy)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(r.date, style: .date).font(.caption).opacity(0.7)
+            }
+            Spacer()
+            Text(String(r.value)).font(.system(size: 28, weight: .black, design: .rounded)).monospacedDigit()
+        }
+        .contentShape(Rectangle())
+        .contextMenu {
+            Button("Strike it off", role: .destructive) { model.strike(r) }
+        }
+        .accessibilityElement(children: .combine)
     }
 }

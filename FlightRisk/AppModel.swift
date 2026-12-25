@@ -30,6 +30,8 @@ final class AppModel: ObservableObject {
 
     @AppStorage("sounds") var soundsOn = true
     @AppStorage("voice") var voiceOn = false
+    /// The chosen voice, or empty to let each theme use its own.
+    @AppStorage("speaker") var speaker = ""
     @AppStorage("haptics") var hapticsOn = true
     @AppStorage("keypad") var keypad = false
     @AppStorage("gentle") var gentle = false
@@ -44,7 +46,7 @@ final class AppModel: ObservableObject {
         file = folder.appendingPathComponent("flightrisk.json")
         if testing {
             try? FileManager.default.removeItem(at: file)
-            UserDefaults.standard.removeObject(forKey: "keypad")
+            for key in ["keypad", "speaker", "theme"] { UserDefaults.standard.removeObject(forKey: key) }
         }
         save = SaveData.load(from: file)
         let id = UserDefaults.standard.string(forKey: "theme") ?? Theme.pub.id
@@ -71,10 +73,34 @@ final class AppModel: ObservableObject {
         return p
     }
 
+    func updatePlayer(_ p: Player) {
+        save.update(p)
+        persist()
+    }
+
+    /// Their records stay in the hall of fame.
     func deletePlayer(_ p: Player) {
         save.roster.removeAll { $0.id == p.id }
         persist()
     }
+
+    /// For the odd game that was only somebody testing the buttons.
+    func strike(_ r: Record) {
+        save.history.removeAll { $0.id == r.match }
+        persist()
+    }
+
+    // MARK: - Voices
+
+    /// Speaks a line in the voice just picked.
+    func audition(_ id: String) {
+        speaker = id
+        voiceOn = true
+        audio.recast()
+        audio.say(gerald.line(.greeting, narrator: theme.narrator, gentle: gentle), speaker: id, theme: theme)
+    }
+
+    func hush() { audio.hush() }
 
     // MARK: - Playing
 
@@ -88,7 +114,11 @@ final class AppModel: ObservableObject {
         taps = [:]
         say(gerald.line(.start, name: players[0].name, narrator: theme.narrator, gentle: gentle))
         screen = .play
-        audio.play("pop", theme: theme.id, if: soundsOn)
+        audio.hush()
+        if soundsOn {
+            audio.warm(theme.id)
+            audio.play("pop", theme: theme.id)
+        }
     }
 
     /// Same game and crew, with the next person throwing first.
@@ -112,9 +142,12 @@ final class AppModel: ObservableObject {
         if let remark { say(remark) }
         mood = Self.mood(for: events.first?.kind)
 
-        var sound = Self.sound(for: events.first?.kind)
-        if sound == nil, case .dart(let d) = entry { sound = d.isMiss ? "boing" : "thunk" }
-        if let sound { audio.play(sound, theme: theme.id, if: soundsOn) }
+        let effect = Self.sound(for: events.first?.kind)
+        if soundsOn {
+            if case .dart(let d) = entry { audio.play(d.isMiss ? "boing" : "thunk", theme: theme.id) }
+            // The dart lands first, then the world reacts.
+            if let effect { audio.play(effect, theme: theme.id, after: entry == .pass ? 0 : 0.14, under: voiceOn) }
+        }
         let stamps = theme.stamps
         if let word = events.compactMap({ stamps[$0.kind] }).first {
             splash = Splash(id: (splash?.id ?? 0) + 1, text: word)
@@ -122,8 +155,13 @@ final class AppModel: ObservableObject {
         if hapticsOn { audio.buzz(strong: events.contains { [.win, .bust, .maximum, .eliminated, .shanghai].contains($0.kind) }) }
 
         if voiceOn {
-            if let remark { audio.say(remark, pitch: theme.pitch, rate: theme.rate) }
-            else if turnEnded, m.config.kind != .killer, m.config.kind != .clock, let t = m.state.lastTurn { audio.say("\(names[thrower]), \(t.points)", pitch: theme.pitch, rate: theme.rate) }
+            // Leave the effect room for its punchline.
+            let wait = soundsOn && effect != nil ? 0.9 : 0.25
+            if let remark {
+                audio.say(remark, speaker: speaker, theme: theme, after: wait)
+            } else if turnEnded, m.config.kind != .killer, m.config.kind != .clock, let t = m.state.lastTurn {
+                audio.say("\(names[thrower]), \(t.points)", speaker: speaker, theme: theme, after: wait)
+            }
         }
     }
 
@@ -136,7 +174,8 @@ final class AppModel: ObservableObject {
         mood = .shocked
         splash = nil
         say(gerald.line(.undo, narrator: theme.narrator, gentle: gentle))
-        audio.play("pop", theme: theme.id, if: soundsOn)
+        audio.hush()
+        if soundsOn { audio.play("pop", theme: theme.id) }
     }
 
     func clearSplash(_ id: Int) {
@@ -170,9 +209,9 @@ final class AppModel: ObservableObject {
         case .maximum, .bigTurn: return "airhorn"
         case .bullseye: return "ding"
         case .treble, .closed, .opened: return "zap"
-        case .bust, .halved, .threeMisses, .selfHit: return "trombone"
+        case .bust, .halved, .selfHit: return "trombone"
+        case .threeMisses, .missedCheckout: return "groan"
         case .awfulTurn, .dud: return "quack"
-        case .missedCheckout: return "trombone"
         case .eliminated, .lifeTaken, .becameKiller: return "doom"
         case .draw, .leadChange, .miss, nil: return nil
         }

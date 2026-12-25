@@ -134,6 +134,15 @@ public struct GameState: Equatable, Sendable {
         aims.allSatisfy { aims.contains(.single($0.number)) && aims.contains(.double($0.number)) }
     }
 
+    /// Darts a player has used up. Darts given away with "End turn" count too, so skipping misses can't buy a record.
+    public func dartsUsed(_ player: Int) -> Int {
+        let unfinished = player == current && isMidTurn ? turnDarts.count : 0
+        return players[player].turns * 3 + unfinished
+    }
+
+    /// The dart that wins a race ends the game in the middle of a turn that `turns` hasn't counted.
+    private var isMidTurn: Bool { roundLimit.map { players[current].turns < $0 } ?? true }
+
     /// Everyone from best to worst, winners first.
     public var ranking: [Int] {
         let rest = players.indices.filter { !winners.contains($0) }
@@ -370,7 +379,7 @@ public struct Match: Codable, Equatable, Identifiable, Sendable {
     public var id: UUID
     public var date: Date
     public let config: GameConfig
-    public let players: [Player]
+    public internal(set) var players: [Player]
     public private(set) var entries: [Entry] = []
     public private(set) var state: GameState
 

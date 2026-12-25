@@ -370,8 +370,7 @@ final class MatchTests: XCTestCase {
         save.sync(m)
         XCTAssertTrue(save.history.isEmpty)
         m.play(.double(20)); save.sync(m)
-        XCTAssertEqual(save.stats(for: m.players[0].id), PlayerStats(played: 1, won: 1, bestAverage: 120))
-        XCTAssertEqual(save.stats(for: m.players[1].id).won, 0)
+        XCTAssertEqual(save.history.first?.winners, [m.players[0].id])
 
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
         defer { try? FileManager.default.removeItem(at: url); try? FileManager.default.removeItem(at: url.appendingPathExtension("bad")) }
@@ -384,6 +383,88 @@ final class MatchTests: XCTestCase {
         try Data("junk".utf8).write(to: url)
         XCTAssertEqual(SaveData.load(from: url), SaveData())
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.appendingPathExtension("bad").path))
+    }
+}
+
+final class HallOfFameTests: XCTestCase {
+    private let ann = Player(name: "Ann", avatar: "🐸"), bob = Player(name: "Bob", avatar: "🦆")
+
+    private func play(_ save: inout SaveData, day: Double, _ kind: GameKind, _ entries: [Entry], set: (inout GameConfig) -> Void = { _ in }) {
+        var c = GameConfig(kind: kind)
+        set(&c)
+        var m = Match(config: c, players: [ann, bob], date: Date(timeIntervalSince1970: day * 86400))
+        for e in entries { m.record(e) }
+        XCTAssertTrue(m.state.isOver)
+        save.sync(m)
+    }
+
+    func testRaceKeepsTheThreeFewestDartsAndTheEarlierTie() {
+        var save = SaveData()
+        let miss = Entry.dart(.miss), out = Entry.dart(.double(20))
+        for (day, wasted) in [(1.0, 2), (2, 0), (3, 1), (4, 0)] {
+            play(&save, day: day, .x01, Array(repeating: miss, count: wasted) + [out]) { $0.x01Start = 40 }
+        }
+        let tables = save.hallOfFame()
+        XCTAssertEqual(tables.map(\.variant), ["40, double out"])
+        XCTAssertEqual(tables[0].records.map(\.value), [1, 1, 2])
+        XCTAssertEqual(tables[0].records.map { $0.date.timeIntervalSince1970 / 86400 }, [2, 4, 3])
+        XCTAssertEqual(Set(tables[0].records.map(\.player.name)), ["Ann"])
+    }
+
+    func testSkippingATurnCostsThreeDarts() {
+        var save = SaveData()
+        play(&save, day: 1, .x01, [.pass, .pass, .dart(.miss), .dart(.double(20))]) { $0.x01Start = 40 }
+        XCTAssertEqual(save.hallOfFame()[0].records.map(\.value), [5])
+    }
+
+    func testBystanderWinnersOnlyPayForTheirOwnTurns() {
+        var save = SaveData()
+        // Ann becomes a killer, Bob does too, then Ann shoots herself.
+        play(&save, day: 1, .killer, [.dart(.single(1)), .pass, .dart(.single(2)), .pass, .dart(.treble(1))]) { $0.killerNumbers = [1, 2] }
+        let r = save.hallOfFame()[0].records
+        XCTAssertEqual(r.map(\.player.name), ["Bob"])
+        XCTAssertEqual(r.map(\.value), [3])
+    }
+
+    func testScoreGamesRankEveryoneAndVariantsStayApart() {
+        var save = SaveData()
+        play(&save, day: 1, .countUp, [.dart(.treble(20)), .pass, .dart(.single(5)), .pass]) { $0.countUpRounds = 1 }
+        play(&save, day: 2, .countUp, [.pass, .dart(.single(9)), .pass, .pass, .pass]) { $0.countUpRounds = 2 }
+        let t = save.hallOfFame()
+        XCTAssertEqual(t.map(\.variant), ["1 round", "2 rounds"])
+        XCTAssertEqual(t[0].records.map(\.value), [60, 5])
+        XCTAssertEqual(t[1].records.map(\.value), [9], "a nil score is no record")
+    }
+
+    func testUndoTakesTheRecordBack() {
+        var save = SaveData()
+        play(&save, day: 1, .x01, [.dart(.double(20))]) { $0.x01Start = 40 }
+        var m = save.match!
+        m.undo()
+        save.sync(m)
+        XCTAssertTrue(save.hallOfFame().isEmpty)
+    }
+
+    func testRecordsOutliveTheTrim() {
+        var save = SaveData()
+        play(&save, day: 1, .x01, [.dart(.double(20))]) { $0.x01Start = 40 }
+        for day in 2...230 { play(&save, day: Double(day), .x01, [.dart(.miss), .dart(.double(20))]) { $0.x01Start = 40 } }
+        XCTAssertEqual(save.hallOfFame()[0].records.map(\.value), [1, 2, 2])
+        XCTAssertLessThanOrEqual(save.history.count, 203)
+    }
+
+    func testRenameReachesEverything() {
+        var save = SaveData()
+        save.roster = [ann, bob]
+        play(&save, day: 1, .x01, [.dart(.double(20))]) { $0.x01Start = 40 }
+        var new = ann
+        new.name = "Annie"; new.avatar = "👽"
+        save.update(new)
+        XCTAssertEqual(save.roster, [new, bob])
+        XCTAssertEqual(save.match?.players, [new, bob])
+        XCTAssertEqual(save.hallOfFame()[0].records.map(\.player), [new])
+        save.roster.removeFirst()
+        XCTAssertEqual(save.hallOfFame()[0].records.count, 1, "deleting a player keeps their records")
     }
 }
 
@@ -494,6 +575,7 @@ final class OldSaveTests: XCTestCase {
         let save = try JSONDecoder().decode(SaveData.self, from: Data(json.utf8))
         XCTAssertEqual(save.roster.map(\.name), ["DB", "Chud"])
         XCTAssertEqual(save.history.count, 1)
+        XCTAssertTrue(save.hallOfFame().isEmpty, "games from before there were records are left out")
         XCTAssertEqual(save.match?.state.players[0].score, 241)
     }
 }
