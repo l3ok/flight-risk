@@ -11,8 +11,24 @@ Killer, Shanghai, Halve-It, Count-Up. One to eight players (Killer needs two).
 Tap the board (or use the keypad) where each dart landed; keep the finger down and slide to adjust. The board lights up
 what the current player needs. Turns move on after three darts, or sooner with "End turn". Undo goes back as far as you like.
 Games are saved after every dart. The hall of fame keeps the top three performances at every version of every game.
-Any English voice on the device can read the scores and insults out loud, or each theme can use its own.
+Scores and insults can be read out loud, by name, in a choice of voices (see below).
 Sounds, spoken commentary and buzzes can each be switched off.
+
+## Voices
+
+Pick one under Settings > Voice:
+
+- **Apple:** any English voice on the device. Free, works offline, and fills in whenever the others can't.
+- **Kokoro:** far more natural, free, and runs on your own computer. Enter its address in the app.
+- **ElevenLabs:** enter your own API key, which is kept in the Keychain. Player names and heckles are sent to them.
+
+With the last two, the app records lines when a player is added and keeps them on the device; Kokoro covers every theme,
+ElevenLabs (which charges per character) only the current one. Lines with a score or two names are recorded the first
+time they come up. Renaming or deleting a player deletes their recordings.
+
+To set up Kokoro, copy the `kokoro` folder to a Debian 13 machine, container or VM (2 or more cores, 1.5 GB of memory, 6 GB of
+disk) and run `sh install.sh` as root. It listens on port 8880 with no password, so keep it on a private network. Any
+server with the same OpenAI-style API, such as Kokoro-FastAPI, should do too.
 
 ## Run it on an iPad with no Mac
 
@@ -34,6 +50,8 @@ With a free Apple ID the app stops opening after 7 days; run it again from Xcode
 - `Sources/FlightRiskCore`: rules, board geometry, commentary, saving. `swift test` runs on macOS or Linux.
 - `FlightRisk/`: the SwiftUI app.
 - `scripts/typecheck.sh`: type-checks the app on Linux against stand-ins for Apple's frameworks.
+- `kokoro/`: the voice server.
+- `scripts/pretend_voices.py`: stands in for both voice services in the UI tests.
 - `scripts/make_sounds.py`: synthesises every sound effect (needs numpy and scipy).
 - `scripts/make_icon.py`: redraws the icon (needs Pillow).
 - `scripts/make_art.js`: redraws the scenery and narrators (needs Node, Chrome and Pillow).
