@@ -13,7 +13,7 @@ jobs:
 
   # The app's own on-device code with the real model. It can't say how an iPad copes, only that lines come out.
   kokoro:
-    runs-on: macos-15
+    runs-on: macos-26       # on 15, Apple's code runs out of stack on any line over a second or so
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
