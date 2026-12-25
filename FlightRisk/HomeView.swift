@@ -43,7 +43,7 @@ struct HomeView: View {
             .padding(20)
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
-        .sheet(isPresented: $showHall) { HallOfFameView() }
+        .fullScreenCover(isPresented: $showHall) { HallOfFameView() }   // room for the games side by side
     }
 
     private var icons: some View {
@@ -294,6 +294,7 @@ struct HallOfFameView: View {
             .padding(.horizontal, 18)
             .modifier(ThemedSheet())
             .navigationTitle("Hall of fame")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
         }
     }

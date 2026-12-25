@@ -294,6 +294,8 @@ public struct _M: Prim {}
     public func onDisappear(perform: (() -> Void)? = nil) -> _M { none() }
     public func sheet<I: Identifiable, C: View>(item: Binding<I?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (I) -> C) -> _M { none() }
     public func alert<S: StringProtocol, A: View, M: View>(_ t: S, isPresented: Binding<Bool>, @ViewBuilder actions: () -> A, @ViewBuilder message: () -> M) -> _M { none() }
+    public func fullScreenCover<C: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> C) -> _M { none() }
+    public func navigationBarTitleDisplayMode(_ m: NavigationBarItem.TitleDisplayMode) -> _M { none() }
     public func sheet<C: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> C) -> _M { none() }
     public func alert<S: StringProtocol, A: View>(_ t: S, isPresented: Binding<Bool>, @ViewBuilder actions: () -> A) -> _M { none() }
     public func contextMenu<C: View>(@ViewBuilder menuItems: () -> C) -> _M { none() }
@@ -324,3 +326,5 @@ extension App { public static func main() {} }
 // Linux's Foundation returns NSURL here; Apple's returns URL.
 extension Bundle { public func urls(forResourcesWithExtension ext: String?, subdirectory: String?) -> [URL]? { nil } }
 extension URL { public static var documentsDirectory: URL { none() } }
+
+public struct NavigationBarItem { public enum TitleDisplayMode { case automatic, inline, large } }

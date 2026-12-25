@@ -114,6 +114,14 @@ final class TourTests: XCTestCase {
         app.swipeUp()
         shot("13-voices")
         tap("Done")
+        // A full house is the tightest fit.
+        tap("New game")
+        for n in ["Veejay", "Lwazi", "Priya", "Hendrik"] { addPlayer(n) }
+        for _ in 0..<3 { app.swipeDown() }
+        tap("game-x01")
+        tap("start")
+        shot("13a-six-players")
+        tap("menu")
         // Every theme's lettering and scenery.
         for theme in ["neon", "pirate", "haunted"] {
             tap("theme-\(theme)")

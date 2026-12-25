@@ -54,6 +54,7 @@ private struct PlayWide: View {
                     } else {
                         ZStack {
                             HeroCard(match: match, scoreSize: scoreSize)
+                                .fixedSize(horizontal: false, vertical: true)   // or the list below squashes the score
                                 .id(match.state.current)
                                 .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
                         }
