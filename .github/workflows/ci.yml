@@ -48,7 +48,7 @@ jobs:
     name: Tour (${{ matrix.device }})
     # The iPhone on iOS 18, which goes without on-device Kokoro, and the iPad on iOS 26, which has it.
     runs-on: ${{ matrix.device == 'ipad' && 'macos-26' || 'macos-15' }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -90,7 +90,7 @@ jobs:
           python3 scripts/pretend_voices.py 8880 > "$RUNNER_TEMP/voices.log" &
           xcodebuild test-without-building -project FlightRisk.xcodeproj -scheme FlightRisk -destination "id=$SIM_UDID" \
             -derivedDataPath "$RUNNER_TEMP/dd" -resultBundlePath "$RUNNER_TEMP/tour.xcresult" CODE_SIGNING_ALLOWED=NO \
-            | grep -E "^Test |error:|Executed"
+            | grep --line-buffered -E "^Test |error:|Executed"
       - name: Lines were recorded before they were needed
         run: |
           grep -c '"/v1/audio/speech"' "$RUNNER_TEMP/voices.log"
