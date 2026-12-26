@@ -26,6 +26,13 @@ final class TourTests: XCTestCase {
         add(a)
     }
 
+    /// On screen and not behind the title bar, which iOS 26 lets things show through.
+    private func clear(_ b: XCUIElement) -> Bool {
+        guard b.exists, b.isHittable else { return false }
+        let bar = app.navigationBars.firstMatch
+        return !bar.exists || b.frame.midY > bar.frame.maxY || bar.buttons[b.label].exists
+    }
+
     /// Slowly, as a flick can jump past things, and one more at the top closes the sheet. And along the margin of the page,
     /// because a segmented switch under the finger would keep the drag for itself.
     private func dragDown() {
@@ -38,9 +45,9 @@ final class TourTests: XCTestCase {
     private func tap(_ id: String) {
         let b = app.buttons[id].firstMatch
         // Lists only build what's near the screen, so a button further down doesn't exist until we scroll to it.
-        if !b.waitForExistence(timeout: 3) || !b.isHittable {
-            for _ in 0..<6 where !(b.exists && b.isHittable) { app.swipeUp(); usleep(500_000) }    // let it settle
-            for _ in 0..<14 where !(b.exists && b.isHittable) { dragDown(); usleep(500_000) }
+        if !b.waitForExistence(timeout: 3) || !clear(b) {
+            for _ in 0..<6 where !clear(b) { app.swipeUp(); usleep(500_000) }    // let it settle
+            for _ in 0..<14 where !clear(b) { dragDown(); usleep(500_000) }
         }
         XCTAssertTrue(b.exists, "no button \(id)")
         b.tap()
@@ -192,7 +199,9 @@ final class TourTests: XCTestCase {
         shot("17a-real-time")
         tap("Pre-generate")
         XCTAssertTrue(app.staticTexts["voice-connected"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.sliders["Voice volume"].exists || { app.swipeDown(); return app.sliders["Voice volume"].waitForExistence(timeout: 3) }(), "no volume slider")
+        let volume = app.sliders["Voice volume"]
+        for _ in 0..<6 where !volume.waitForExistence(timeout: 1) { dragDown() }
+        XCTAssertTrue(volume.exists, "no volume slider")
         tap("Done")
         tap("New game")
         addPlayer("Zanele")
