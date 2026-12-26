@@ -236,8 +236,7 @@ struct SettingsView: View {
             .modifier(ThemedSheet())
             .navigationTitle("Settings")
             .toolbar { Button("Done") { dismiss() } }
-            .onAppear { model.settingsOpened() }
-            .onDisappear { model.settingsClosed() }
+            .onDisappear { model.hush() }
         }
     }
 }

@@ -124,7 +124,6 @@ struct SetupView: View {
                          : editing ? "Tap someone to rename or delete them." : "Tap in throwing order.")
                         .font(.footnote.weight(.semibold))
                         .opacity(0.8)
-                    RecordingNote(booth: model.booth)
                 }
                 Spacer()
                 if !model.save.roster.isEmpty {

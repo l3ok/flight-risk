@@ -7,9 +7,6 @@ struct VoiceSections: View {
     @ObservedObject var booth: VoiceBooth
     @Environment(\.theme) private var theme
     @EnvironmentObject var model: AppModel
-    @State private var address = ""
-    @State private var key = ""
-    @FocusState private var typing: Bool
 
     var body: some View {
         Section {
@@ -23,52 +20,24 @@ struct VoiceSections: View {
             ForEach(VoiceEngine.allCases.filter { $0 != .device || OnDeviceVoice.available }) { e in
                 VoiceRow(id: "engine-\(e.rawValue)", name: e.title, detail: "", chosen: booth.engine == e, icon: "circle") { booth.use(e) }
             }
-        } header: { SheetHeading("Where it comes from") }
+        } header: { SheetHeading("Announcer") }
         .listRowBackground(theme.ink.opacity(0.55))
         Section {
-            switch booth.engine {
-            case .apple: EmptyView()
-            case .device: device
-            case .kokoro: kokoro
-            case .eleven: eleven
-            }
-            if booth.engine != .apple {
+            if booth.engine == .device {
+                device
                 status
-                Picker("When lines are made", selection: Binding(get: { booth.ahead }, set: { booth.setAhead($0) })) {
-                    Text("As you play").tag(false)
-                    Text("Pre-generate").tag(true)
-                }
-                .pickerStyle(.segmented)
-                Text(timing).font(.subheadline).opacity(0.85)
             }
         } footer: {
             Text(blurb).foregroundStyle(theme.cream.opacity(0.8))
         }
         .listRowBackground(theme.ink.opacity(0.55))
-        .onAppear {
-            address = booth.address
-            if booth.voices.isEmpty { booth.connect() }
-        }
-        if booth.engine == .apple { AppleVoices() } else { cloudVoices }
+        if booth.engine == .apple { AppleVoices() } else { kokoroVoices }
     }
 
     private var blurb: String {
-        switch booth.engine {
-        case .apple:
-            return "Tap a voice to hear it. For far more natural ones, download an Enhanced or Premium English voice in the iPad's Settings, under Accessibility, then Read & Speak (or Spoken Content), then Voices. It will turn up here."
-        case .device:
-            return "Kokoro is free. After the download it runs entirely on this device, with no server or internet. The Apple voice fills any gaps."
-        case .kokoro:
-            return "Kokoro is free and runs on your own computer. Allow local network access if asked. The Apple voice fills any gaps."
-        case .eleven:
-            return "Player names and heckles are sent to ElevenLabs to be spoken, and every new line uses credits. The Apple voice fills any gaps."
-        }
-    }
-
-    private var timing: String {
-        booth.ahead
-            ? "Every line that can be known in advance is recorded for this theme and its players while the app is open, starting when you close the settings. Changing theme records that one too."
-            : "Each line is made the first time it's needed, then saved and reused. Expect a pause the first time; after 6 seconds the Apple voice steps in."
+        booth.engine == .apple
+            ? "The announcer calls names and scores. Tap a voice to hear it. For far more natural ones, download an Enhanced or Premium English voice in the iPad's Settings, under Accessibility, then Read & Speak (or Spoken Content), then Voices. It will turn up here."
+            : "The announcer calls names and scores. Kokoro runs entirely on this device, with no server or internet. Each line is made the first time it's needed, then reused. If one takes over 6 seconds, the Apple voice steps in."
     }
 
     @ViewBuilder private var device: some View {
@@ -108,66 +77,9 @@ struct VoiceSections: View {
         Button(title, action: action).buttonStyle(.plain).font(.body.weight(.bold)).foregroundStyle(theme.sun)
     }
 
-    @ViewBuilder private var kokoro: some View {
-        HStack {
-            TextField("Kokoro address, like 192.168.1.20", text: $address)
-                .textFieldStyle(.plain)
-                .keyboardType(.URL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.done)
-                .focused($typing)
-                .onSubmit { booth.setAddress(address) }
-                .accessibilityIdentifier("kokoro-address")
-            Button("Connect") { typing = false; booth.setAddress(address) }
-                .buttonStyle(.plain)
-                .font(.body.weight(.bold))
-                .foregroundStyle(theme.sun)
-                .accessibilityIdentifier("connect")
-        }
-    }
-
-    @ViewBuilder private var eleven: some View {
-        HStack {
-            if booth.hasKey {
-                Text("Key saved")
-                Spacer()
-                Button("Remove") { key = ""; booth.setKey("") }
-                    .buttonStyle(.plain)
-                    .font(.body.weight(.bold))
-                    .foregroundStyle(theme.sun)
-                    .accessibilityIdentifier("remove-key")
-            } else {
-                SecureField("ElevenLabs API key", text: $key)
-                    .textFieldStyle(.plain)
-                    .submitLabel(.done)
-                    .focused($typing)
-                    .onSubmit(saveKey)
-                    .accessibilityIdentifier("eleven-key")
-                Button("Save", action: saveKey)
-                    .buttonStyle(.plain)
-                    .font(.body.weight(.bold))
-                    .foregroundStyle(theme.sun)
-                    .accessibilityIdentifier("save-key")
-            }
-        }
-        if let left = booth.credits { Text("\(left) credits left this month").font(.subheadline) }
-    }
-
-    private func saveKey() {
-        guard !key.isEmpty else { return }
-        typing = false
-        booth.setKey(key)
-        key = ""
-    }
-
     @ViewBuilder private var status: some View {
-        if booth.connecting {
-            HStack(spacing: 10) { ProgressView(); Text("Connecting") }
-        } else if let trouble = booth.trouble {
+        if let trouble = booth.trouble {
             Text(trouble).font(.subheadline.weight(.bold)).foregroundStyle(theme.sun).accessibilityIdentifier("voice-trouble")
-        } else if !booth.voices.isEmpty && booth.engine != .device {
-            Text("Connected").font(.subheadline.weight(.bold)).accessibilityIdentifier("voice-connected")
         }
         if let s = booth.lastTook {
             Text("The last line took \(String(format: "%.1f", s)) seconds to make").font(.subheadline).monospacedDigit()
@@ -181,14 +93,9 @@ struct VoiceSections: View {
         }
     }
 
-    @ViewBuilder private var cloudVoices: some View {
+    @ViewBuilder private var kokoroVoices: some View {
         if !booth.voices.isEmpty {
             Section {
-                if booth.engine != .eleven {
-                    VoiceRow(id: "theme", name: "Match the theme", detail: "\(theme.host) and friends", chosen: booth.chosen.isEmpty) {
-                        model.audition(nil)
-                    }
-                }
                 ForEach(booth.voices) { v in
                     VoiceRow(id: v.id, name: v.name, detail: v.detail, chosen: booth.chosen == v.id) { model.audition(v) }
                 }
@@ -205,7 +112,7 @@ private struct AppleVoices: View {
 
     var body: some View {
         Section {
-            VoiceRow(id: "theme", name: "Match the theme", detail: "\(theme.host) and friends", chosen: model.speaker.isEmpty) {
+            VoiceRow(id: "theme", name: "The usual", detail: "United Kingdom", chosen: model.speaker.isEmpty) {
                 model.audition("")
             }
         }
@@ -249,20 +156,5 @@ private struct VoiceRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(id.hasPrefix("engine-") ? id : "voice-\(id)")
-    }
-}
-
-/// How the recording is getting on, for the player screen.
-struct RecordingNote: View {
-    @ObservedObject var booth: VoiceBooth
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        if let p = booth.progress {
-            Text("Recording the insults: \(p.done) of \(p.total)")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(theme.panelText.opacity(0.75))
-                .monospacedDigit()
-        }
     }
 }

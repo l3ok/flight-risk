@@ -17,28 +17,23 @@ The voice, sound effects and buzzers each have a volume slider, and can be switc
 
 ## Voices
 
-Pick one under Settings > Voice:
+**The announcer** calls names and scores. Pick one under Settings > Voice:
 
-- **Apple:** any English voice on the device. Free, works offline, and fills in whenever the others can't.
+- **Apple:** any English voice on the device. Free and works offline.
 - **Kokoro on this device** (iOS 26 or later): far more natural and free. Needs one download of about 120 MB, then no server or internet.
-  Uses [FluidAudio](https://github.com/FluidInference/FluidAudio), which warns that Apple's machine-learning code can crash on
-  some versions of iOS 26 and 27.
+  Each line is made the first time it's needed, then reused. Uses [FluidAudio](https://github.com/FluidInference/FluidAudio),
+  which warns that Apple's machine-learning code can crash on some versions of iOS 26 and 27.
   If that happens the app stops using it until you say to try again. Earlier versions always crashed in our tests, so there the app
   doesn't offer it.
-- **Kokoro on a server:** the same voices from your own computer. Enter its address in the app.
-- **ElevenLabs:** enter your own API key, which is kept in the Keychain. Player names and heckles are sent to them.
 
-With all but the first, choose when lines are made:
+**The host** is the theme's own character, with his own script and recorded voice. So far only Agent Dash Velour of Velvet Underlair
+has one; in the other themes the announcer reads the jokes. His script is in `Sources/FlightRiskCore/MCLines.swift`.
 
-- **As you play** (the default) makes each line the first time it's needed, then saves it and reuses it from then on.
-- **Pre-generate** records the current theme's lines beforehand, about 170 for the first player and 85 for each one after.
-  Changing theme records that one too. Lines with a score or two names are still made the first time they come up.
+His recordings were made with [elevenlabs.io](https://elevenlabs.io) on a plan that doesn't allow commercial use, which the GPL can't
+promise, so they aren't in this repository. Without them the announcer reads his lines too. To add your own, put one MP3 per line in
+`FlightRisk/MC` before running `xcodegen generate`, each named by `MC.clip`.
 
-Renaming or deleting a player deletes their recordings.
-
-To set up a Kokoro server, copy the `kokoro` folder to a Debian 13 machine, container or VM (2 or more cores, 1.5 GB of memory, 6 GB of
-disk) and run `sh install.sh` as root. It listens on port 8880 with no password, so keep it on a private network. Any
-server with the same OpenAI-style API, such as Kokoro-FastAPI, should do too.
+Renaming or deleting a player deletes the announcer's recordings of them.
 
 ## Run it on an iPad with no Mac
 

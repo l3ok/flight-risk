@@ -17,7 +17,7 @@ public enum Narrator: String, CaseIterable, Sendable {
 }
 
 /// Things worth saying that aren't caused by a dart.
-public enum Moment: CaseIterable, Sendable {
+public enum Moment: String, CaseIterable, Sendable {
     case greeting, start, undo, idle
 }
 
@@ -69,12 +69,15 @@ public struct Commentator: Sendable {
     }
 
     public static func pool(_ kind: EventKind, _ narrator: Narrator, gentle: Bool) -> [String] {
+        if let mc = MC.of(narrator) { return mc.pool(kind.rawValue, gentle: gentle) }
         if gentle { return split(Lines.gentle[kind]) }
         return split(Lines.savage[kind]) + split(Lines.voiced[narrator]?[kind])
     }
 
     public static func pool(_ moment: Moment, _ narrator: Narrator, gentle: Bool) -> [String] {
-        split(gentle ? Lines.gentleMoments[moment] : Lines.moments[narrator]?[moment])
+        // Nobody reads the idle ones out, so those can use a name.
+        if moment != .idle, let mc = MC.of(narrator) { return mc.pool(moment.rawValue, gentle: gentle) }
+        return split(gentle ? Lines.gentleMoments[moment] : Lines.moments[narrator]?[moment])
     }
 
     private static func split(_ text: String?) -> [String] {

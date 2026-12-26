@@ -164,7 +164,6 @@ final class TourTests: XCTestCase {
         field.typeText(text)
     }
 
-    /// Needs scripts/pretend_voices.py running on port 8880.
     func testVoices() {
         tap("Settings")
         app.swipeUp()
@@ -174,44 +173,28 @@ final class TourTests: XCTestCase {
             for _ in 0..<4 where !download.waitForExistence(timeout: 2) { app.swipeUp(velocity: .slow) }
             XCTAssertTrue(download.exists, "no way to download Kokoro")
             shot("14a-on-device")
-            tap("engine-kokoro")
         } else {
-            tap("engine-kokoro")
+            tap("engine-apple")
             XCTAssertFalse(app.buttons["engine-device"].exists, "Kokoro crashes this version of iOS")
         }
-        type("127.0.0.1", into: app.textFields["kokoro-address"])
-        tap("connect")
-        XCTAssertTrue(app.staticTexts["voice-connected"].waitForExistence(timeout: 10), "no connection to the pretend Kokoro")
-        tap("voice-bf_emma")
+        tap("engine-apple")
         tap("voice-theme")
-        shot("15-kokoro")
-        tap("engine-eleven")
-        type("bad", into: app.secureTextFields["eleven-key"])
-        tap("save-key")
-        XCTAssertTrue(app.staticTexts["voice-trouble"].waitForExistence(timeout: 10), "a wrong key should be reported")
-        shot("16-eleven-bad-key")
-        tap("remove-key")
-        type("good", into: app.secureTextFields["eleven-key"])
-        tap("save-key")
-        XCTAssertTrue(app.staticTexts["8,800 credits left this month"].waitForExistence(timeout: 10))
-        tap("voice-abc123")
-        shot("17-eleven")
-        tap("engine-kokoro")
-        XCTAssertTrue(find("As you play").isSelected, "making lines as you play should be the default")
-        tap("Pre-generate")
-        shot("17a-pre-generate")
-        XCTAssertTrue(app.staticTexts["voice-connected"].waitForExistence(timeout: 10))
+        shot("15-announcer")
         let volume = app.sliders["Voice volume"]
         for _ in 0..<6 where !volume.waitForExistence(timeout: 1) { dragDown() }
         XCTAssertTrue(volume.exists, "no volume slider")
         tap("Done")
+        // The announcer, then the host, over and over, with each dart cutting the last remark short.
+        tap("theme-spy")
         tap("New game")
         addPlayer("Zanele")
-        shot("18-recording")
         tap("start")
         tap("toggle-input")
         for _ in 0..<3 { tap("mult-1"); tap("key-1") }
-        sleep(3)
+        sleep(6)
         shot("19-heckled")
+        for _ in 0..<3 { tap("mult-3"); tap("key-20") }
+        sleep(6)
+        shot("20-host")
     }
 }

@@ -475,11 +475,12 @@ final class CommentaryTests: XCTestCase {
         for narrator in Narrator.allCases {
             for kind in EventKind.allCases {
                 let savage = Commentator.pool(kind, narrator, gentle: false)
-                XCTAssertGreaterThanOrEqual(savage.count, frequent.contains(kind) ? 20 : 8, "\(narrator) \(kind)")
+                let least = MC.of(narrator) != nil ? 3 : frequent.contains(kind) ? 20 : 8     // recordings cost money
+                XCTAssertGreaterThanOrEqual(savage.count, least, "\(narrator) \(kind)")
                 XCTAssertEqual(Set(savage).count, savage.count, "duplicate line in \(narrator) \(kind)")
                 // A win is the only event with a victim that can also happen without one.
                 if kind == .win { XCTAssertGreaterThanOrEqual(savage.filter { !$0.contains("{victim}") }.count, 5) }
-                XCTAssertGreaterThanOrEqual(Commentator.pool(kind, narrator, gentle: true).count, 3, "\(kind)")
+                XCTAssertGreaterThanOrEqual(Commentator.pool(kind, narrator, gentle: true).count, 2, "\(narrator) \(kind)")
                 for line in savage + Commentator.pool(kind, narrator, gentle: true) {
                     let s = Commentator.fill(line, GameEvent(kind, 0, victim: 1, value: 7), ["Ann", "Bob"])
                     XCTAssertFalse(s.contains("{"), s)

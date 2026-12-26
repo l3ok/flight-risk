@@ -31,10 +31,6 @@ let package = Package(
                 .landscapeRight(.when(deviceFamilies: [.pad])),
                 .landscapeLeft(.when(deviceFamilies: [.pad])),
                 .portraitUpsideDown(.when(deviceFamilies: [.pad]))
-            ],
-            capabilities: [
-                .appTransportSecurity(configuration: .init(allowsLocalNetworking: true)),
-                .localNetwork(purposeString: "Flight Risk talks to the Kokoro voice server you set up at home.")
             ]
         )
     ],
@@ -62,6 +58,8 @@ for source in sorted((ROOT / "Sources" / "FlightRiskCore").glob("*.swift")) + so
 
 for wav in (ROOT / "FlightRisk" / "Sounds").glob("*.wav"):
     shutil.copy(wav, OUT / "Resources")
+for clip in (ROOT / "FlightRisk" / "MC").glob("*.mp3"):       # not in git, so there may be none
+    shutil.copy(clip, OUT / "Resources")
 for art in (ROOT / "FlightRisk" / "Art").glob("*"):
     shutil.copy(art, OUT / "Resources")
 for font in (ROOT / "FlightRisk" / "Fonts").rglob("*.*"):    # the licences have to travel with them

@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)
-for m in CoreText SwiftUI UIKit AVFoundation Security FluidAudio; do
+for m in CoreText SwiftUI UIKit AVFoundation FluidAudio; do
     swiftc -swift-version 5 -emit-module -parse-as-library -module-name $m -I "$out" -o "$out/$m.swiftmodule" scripts/typecheck/$m.swift
 done
 # Both kinds of zip; the one with Kokoro inside comes last, so that's the one left in dist.

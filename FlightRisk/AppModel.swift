@@ -23,15 +23,16 @@ final class AppModel: ObservableObject {
     @Published var themeID: String {
         didSet {
             UserDefaults.standard.set(themeID, forKey: "theme")
-            say(gerald.line(.greeting, narrator: theme.narrator, gentle: gentle))
-            prepareVoices()
-        }
+            let hello = gerald.line(.greeting, narrator: theme.narrator, gentle: gentle)
+            say(hello)
+            if voiceOn { speak(nil, host: hello) }
+            }
     }
     var theme: Theme { Theme.named(themeID) }
 
     @AppStorage("sounds") var soundsOn = true
     @AppStorage("voice") var voiceOn = false
-    /// The chosen voice, or empty to let each theme use its own.
+    /// The announcer's Apple voice, or empty for the usual one.
     @AppStorage("speaker") var speaker = ""
     @AppStorage("haptics") var hapticsOn = true
     @AppStorage("keypad") var keypad = false
@@ -43,11 +44,10 @@ final class AppModel: ObservableObject {
 
     private var gerald = Commentator(seed: UInt64.random(in: 0 ... .max))
     private let audio = SoundBoard()
-    /// Makes lines with Kokoro or ElevenLabs.
+    /// Makes the announcer's lines with Kokoro.
     let booth: VoiceBooth
     /// Counts spoken lines, so one that arrives late can tell it's been overtaken.
     private var turnToTalk = 0
-    private var settingsOpen = false
     private let file: URL
 
     init() {
@@ -66,8 +66,6 @@ final class AppModel: ObservableObject {
         quip = teller.line(.greeting, narrator: Theme.named(id).narrator,
                            gentle: UserDefaults.standard.bool(forKey: "gentle"))
         setLevels()
-        booth.arrived = { [weak self] in self?.prepareVoices() }
-        prepareVoices()
     }
 
     var match: Match? { save.match }
@@ -84,7 +82,6 @@ final class AppModel: ObservableObject {
         let p = Player(name: name, avatar: avatar)
         save.roster.append(p)
         persist()
-        prepareVoices()
         return p
     }
 
@@ -93,7 +90,6 @@ final class AppModel: ObservableObject {
         save.update(p)
         persist()
         dropClips(of: old)
-        prepareVoices()
     }
 
     /// Their records stay in the hall of fame.
@@ -101,7 +97,6 @@ final class AppModel: ObservableObject {
         save.roster.removeAll { $0.id == p.id }
         persist()
         dropClips(of: p.name)
-        prepareVoices()
     }
 
     /// Unless someone else goes by the same name.
@@ -126,7 +121,7 @@ final class AppModel: ObservableObject {
     /// Lets people hear the level they've just set.
     func tryVoiceVolume() {
         setLevels()
-        speak(gerald.line(.greeting, narrator: theme.narrator, gentle: gentle), names: [], after: 0)
+        speak("Volume, \(Int((voiceVolume * 100).rounded())).", host: gerald.line(.greeting, narrator: theme.narrator, gentle: gentle))
     }
 
     func tryEffectsVolume() {
@@ -141,45 +136,22 @@ final class AppModel: ObservableObject {
 
     // MARK: - Voices
 
-    /// Speaks a line in the voice just picked.
+    /// A name and a score, which is what the announcer is for.
+    private static let sample = "Player one, 140. Player two needs 32."
+
+    /// Tries out the Apple voice just picked.
     func audition(_ id: String) {
         speaker = id
         voiceOn = true
         audio.recast()
-        turnToTalk += 1
-        audio.say(gerald.line(.greeting, narrator: theme.narrator, gentle: gentle), speaker: id, theme: theme)
+        speak(Self.sample)
     }
 
-    /// The same for a Kokoro or ElevenLabs voice.
-    func audition(_ voice: CloudVoice?) {
-        booth.choose(voice?.id ?? "")
+    /// The same for a Kokoro voice, which may have to be downloaded first.
+    func audition(_ voice: KokoroVoice) {
+        booth.choose(voice.id)
         voiceOn = true
-        turnToTalk += 1
-        let ticket = turnToTalk
-        audio.stopTalking()
-        let line = gerald.line(.greeting, narrator: theme.narrator, gentle: gentle)
-        Task {
-            // ElevenLabs has free samples; no sense paying to hear one.
-            let url = voice?.preview != nil ? await booth.sample(voice!) : await booth.clip(line, about: [], theme: theme, within: 20)
-            if let url, ticket == turnToTalk { audio.play(clip: url) }
-        }
-    }
-
-    /// Recording waits until the settings are closed, so trying out voices doesn't start a batch for each.
-    func settingsOpened() {
-        settingsOpen = true
-        booth.pause()
-    }
-
-    func settingsClosed() {
-        settingsOpen = false
-        hush()
-        prepareVoices()
-    }
-
-    func prepareVoices() {
-        guard voiceOn, !settingsOpen else { return booth.pause() }
-        booth.prepare(for: save.roster.map(\.name), theme: theme, gentle: gentle)
+        speak(Self.sample, patience: 20)
     }
 
     func hush() {
@@ -187,22 +159,38 @@ final class AppModel: ObservableObject {
         audio.hush()
     }
 
-    /// A recording if there is one or it can be made in time, otherwise the Apple voice.
-    private func speak(_ text: String, names: [String], after: TimeInterval) {
+    /// The announcer calls `call`, then the theme's host says `host` in his own voice.
+    private func speak(_ call: String?, host: String? = nil, names: [String] = [], after: TimeInterval = 0, patience: TimeInterval = 6) {
         turnToTalk += 1
-        let ticket = turnToTalk, theme = self.theme
+        let ticket = turnToTalk, narrator = theme.narrator
         audio.stopTalking()
-        guard booth.engine != .apple else { return audio.say(text, speaker: speaker, theme: theme, after: after) }
-        if let url = booth.ready(text, theme: theme), audio.play(clip: url, after: after) { return }
-        let asked = Date()
         Task {
-            let url = await booth.clip(text, about: names.filter { text.contains($0) }, theme: theme,
-                                       within: after + (booth.ahead ? 1.4 : 6))
-            guard ticket == turnToTalk else { return }      // still saved for next time
-            let left = max(0, after - Date().timeIntervalSince(asked))
-            if let url, audio.play(clip: url, after: left) { return }
-            audio.say(text, speaker: speaker, theme: theme, after: left)
+            if let call {
+                guard await announce(call, names: names, after: after, patience: patience, ticket: ticket) else { return }
+            }
+            guard let host else { return }
+            let wait = call == nil ? after : 0
+            // Without a recording the announcer reads it out instead.
+            if let url = Files.url(MC.clip(host, narrator), "mp3"), audio.play(clip: url, after: wait) { return }
+            _ = await announce(host, names: [], after: wait, patience: patience, ticket: ticket)
         }
+    }
+
+    /// Returns once it's been said, or false if something newer has taken over.
+    private func announce(_ text: String, names: [String], after: TimeInterval, patience: TimeInterval, ticket: Int) async -> Bool {
+        let asked = Date()
+        let url = booth.engine == .apple ? nil
+            : await booth.clip(text, about: names.filter { text.contains($0) }, within: after + patience)
+        guard ticket == turnToTalk else { return false }      // still saved for next time
+        let left = max(0, after - Date().timeIntervalSince(asked))
+        if url.map({ audio.play(clip: $0, after: left) }) != true { audio.say(text, speaker: speaker, after: left) }
+        // The Apple voice takes a moment to admit that it's speaking.
+        let least = Date().addingTimeInterval(left + 0.3), most = Date().addingTimeInterval(left + 15)
+        while Date() < least || (audio.talking && Date() < most) {
+            try? await Task.sleep(nanoseconds: 40_000_000)
+            guard ticket == turnToTalk else { return false }
+        }
+        return true
     }
 
     // MARK: - Playing
@@ -215,10 +203,16 @@ final class AppModel: ObservableObject {
         mood = .happy
         splash = nil
         taps = [:]
-        say(gerald.line(.start, name: players[0].name, narrator: theme.narrator, gentle: gentle))
+        let opening = gerald.line(.start, name: players[0].name, narrator: theme.narrator, gentle: gentle)
+        say(opening)
         screen = .play
         hush()
-        if voiceOn { booth.wake(theme) }
+        if voiceOn {
+            booth.wake()
+            if MC.of(theme.narrator) != nil {
+                speak("\(players[0].name) to throw first.", host: opening, names: [players[0].name], after: 0.4)
+            }
+        }
         if soundsOn {
             audio.warm(theme.id)
             audio.play("pop", theme: theme.id)
@@ -259,13 +253,16 @@ final class AppModel: ObservableObject {
         if hapticsOn { audio.buzz(strong: events.contains { [.win, .bust, .maximum, .eliminated, .shanghai].contains($0.kind) }) }
 
         if voiceOn {
-            booth.giveWay()
             // Leave the effect room for its punchline.
             let wait = soundsOn && effect != nil ? 0.9 : 0.25
-            if let remark {
+            let scored = turnEnded && m.config.kind != .killer && m.config.kind != .clock ? m.state.lastTurn : nil
+            if MC.of(theme.narrator) != nil {
+                let call = Announcer.call(events, names: names, turn: scored)
+                if call != nil || remark != nil { speak(call, host: remark, names: names, after: wait) }
+            } else if let remark {
                 speak(remark, names: names, after: wait)
-            } else if turnEnded, m.config.kind != .killer, m.config.kind != .clock, let t = m.state.lastTurn {
-                speak("\(names[thrower]), \(t.points)", names: names, after: wait)
+            } else if let scored {
+                speak("\(names[thrower]), \(scored.points)", names: names, after: wait)
             }
         }
     }
@@ -278,9 +275,11 @@ final class AppModel: ObservableObject {
         persist()
         mood = .shocked
         splash = nil
-        say(gerald.line(.undo, narrator: theme.narrator, gentle: gentle))
+        let excuse = gerald.line(.undo, narrator: theme.narrator, gentle: gentle)
+        say(excuse)
         hush()
         if soundsOn { audio.play("pop", theme: theme.id) }
+        if voiceOn, MC.of(theme.narrator) != nil { speak(nil, host: excuse, after: 0.2) }
     }
 
     func clearSplash(_ id: Int) {

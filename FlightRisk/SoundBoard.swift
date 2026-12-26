@@ -41,8 +41,7 @@ final class SoundBoard {
     var effectsLevel: Float = 1
     /// The airhorn, the trombone and the rest of the reactions.
     var buzzerLevel: Float = 1
-    /// The best voice found for each theme's accent.
-    private var casting: [String: AVSpeechSynthesisVoice] = [:]
+    private var found: AVSpeechSynthesisVoice?
 
     init() {
         try? AVAudioSession.sharedInstance().setCategory(.ambient)
@@ -78,21 +77,18 @@ final class SoundBoard {
         if under { p.setVolume(0.3 * level, fadeDuration: 1.3) }
     }
 
-    /// `speaker` is the id of a chosen voice; without one the theme casts its own.
-    func say(_ text: String, speaker: String, theme: Theme, after: TimeInterval = 0) {
+    /// `speaker` is the id of a chosen voice; without one it's the best British voice here.
+    func say(_ text: String, speaker: String, after: TimeInterval = 0) {
         stopTalking()
         let u = AVSpeechUtterance(string: text)
-        if !speaker.isEmpty, let v = AVSpeechSynthesisVoice(identifier: speaker) {
-            u.voice = v     // someone picked this one for how it sounds, so leave it alone
-        } else {
-            u.voice = voice(for: theme)
-            u.pitchMultiplier = theme.pitch
-            u.rate = theme.rate
-        }
+        u.voice = speaker.isEmpty ? usual : AVSpeechSynthesisVoice(identifier: speaker) ?? usual
         u.preUtteranceDelay = after
         u.volume = voiceLevel
         synth.speak(u)
     }
+
+    /// Someone is speaking, or about to.
+    var talking: Bool { synth.isSpeaking || clip?.isPlaying == true }
 
     /// Plays a recorded line, or returns false if the file is no good.
     @discardableResult
@@ -110,16 +106,15 @@ final class SoundBoard {
         clip = nil
     }
 
-    private func voice(for theme: Theme) -> AVSpeechSynthesisVoice? {
-        if let hit = casting[theme.id] { return hit }
-        let best = Speaker.all().first { $0.kind == .proper && $0.language == theme.accentCode }
-        let v = best.flatMap { AVSpeechSynthesisVoice(identifier: $0.id) } ?? AVSpeechSynthesisVoice(language: theme.accentCode)
-        casting[theme.id] = v
-        return v
+    private var usual: AVSpeechSynthesisVoice? {
+        if let found { return found }
+        let best = Speaker.all().first { $0.kind == .proper && $0.language == "en-GB" }
+        found = best.flatMap { AVSpeechSynthesisVoice(identifier: $0.id) } ?? AVSpeechSynthesisVoice(language: "en-GB")
+        return found
     }
 
     /// Voices may have been downloaded while the app was in the background.
-    func recast() { casting = [:] }
+    func recast() { found = nil }
 
     func hush() {
         stopTalking()
