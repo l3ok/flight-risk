@@ -20,9 +20,11 @@ The voice, sound effects and buzzers each have a volume slider, and can be switc
 Pick one under Settings > Voice:
 
 - **Apple:** any English voice on the device. Free, works offline, and fills in whenever the others can't.
-- **Kokoro on this device:** far more natural and free. Needs one download of about 120 MB, then no server or internet.
+- **Kokoro on this device** (iOS 26 or later): far more natural and free. Needs one download of about 120 MB, then no server or internet.
   Uses [FluidAudio](https://github.com/FluidInference/FluidAudio), which warns that Apple's machine-learning code can crash on
-  some versions of iOS 26 and 27. In our tests on the matching Mac versions, the iOS 18 generation always crashed. If that happens the app stops using it until you say to try again.
+  some versions of iOS 26 and 27.
+  If that happens the app stops using it until you say to try again. Earlier versions always crashed in our tests, so there the app
+  doesn't offer it.
 - **Kokoro on a server:** the same voices from your own computer. Enter its address in the app.
 - **ElevenLabs:** enter your own API key, which is kept in the Keychain. Player names and heckles are sent to them.
 
@@ -55,6 +57,11 @@ Needs iOS or iPadOS 17.
 
 In Xcode pick your team under Signing & Capabilities, choose your phone, and press Run.
 With a free Apple ID the app stops opening after 7 days; run it again from Xcode to renew it.
+
+## Share it through TestFlight
+
+Needs a paid Apple Developer account. For each upload, raise `CURRENT_PROJECT_VERSION` in `project.yml`, run `xcodegen generate`,
+pick your team, choose "Any iOS Device" and then Product > Archive > Distribute App.
 
 ## Layout
 

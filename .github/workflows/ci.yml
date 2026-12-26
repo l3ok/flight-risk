@@ -46,7 +46,8 @@ jobs:
 
   tour:
     name: Tour (${{ matrix.device }})
-    runs-on: macos-15
+    # The iPhone on iOS 18, which goes without on-device Kokoro, and the iPad on iOS 26, which has it.
+    runs-on: ${{ matrix.device == 'ipad' && 'macos-26' || 'macos-15' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -58,9 +59,10 @@ jobs:
         run: brew install xcodegen && xcodegen generate
       - name: Simulator
         env:
+          SYSTEM: ${{ matrix.device == 'ipad' && '.iOS-26' || '.iOS-18' }}
           WANTED: ${{ matrix.device == 'ipad' && 'iPad-Air-11' || 'iPhone-16' }}
         run: |
-          RUNTIME=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; print([x['identifier'] for x in json.load(sys.stdin)['runtimes'] if x.get('isAvailable') and '.iOS-18' in x['identifier']][-1])")
+          RUNTIME=$(xcrun simctl list runtimes -j | python3 -c "import json,os,sys; print([x['identifier'] for x in json.load(sys.stdin)['runtimes'] if x.get('isAvailable') and os.environ['SYSTEM'] in x['identifier']][-1])")
           TYPE=$(xcrun simctl list devicetypes -j | python3 -c "import json,os,sys; ids=[t['identifier'] for t in json.load(sys.stdin)['devicetypes']]; w=os.environ['WANTED']; print(next((i for i in ids if i.endswith(w)), None) or [i for i in ids if w in i][-1])")
           echo "$TYPE on $RUNTIME"
           UDID=$(xcrun simctl create ci "$TYPE" "$RUNTIME")
@@ -78,6 +80,9 @@ jobs:
       - name: Everything made it into the app
         run: |
           APP="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/FlightRisk.app"
+          test -f "$APP/PrivacyInfo.xcprivacy"
+          plutil -p "$APP/Info.plist" | grep -E 'CFBundle(ShortVersionString|Version)"'
+          test "$(plutil -extract CFBundleVersion raw "$APP/Info.plist")" = "$(sed -n 's/.*CURRENT_PROJECT_VERSION: "\([0-9]*\)".*/\1/p' project.yml)"
           for f in FlightRisk/Sounds/*.wav FlightRisk/Fonts/*.ttf; do test -f "$APP/$(basename "$f")" || { echo "missing $f"; exit 1; }; done
       - name: Tour the app
         run: |

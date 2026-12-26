@@ -159,12 +159,17 @@ final class TourTests: XCTestCase {
     func testVoices() {
         tap("Settings")
         app.swipeUp()
-        tap("engine-device")
-        let download = app.buttons["device-download"]
-        for _ in 0..<4 where !download.waitForExistence(timeout: 2) { app.swipeUp(velocity: .slow) }
-        XCTAssertTrue(download.exists, "no way to download Kokoro")
-        shot("14a-on-device")
-        tap("engine-kokoro")
+        if #available(iOS 26, *) {
+            tap("engine-device")
+            let download = app.buttons["device-download"]
+            for _ in 0..<4 where !download.waitForExistence(timeout: 2) { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(download.exists, "no way to download Kokoro")
+            shot("14a-on-device")
+            tap("engine-kokoro")
+        } else {
+            tap("engine-kokoro")
+            XCTAssertFalse(app.buttons["engine-device"].exists, "Kokoro crashes this version of iOS")
+        }
         type("127.0.0.1", into: app.textFields["kokoro-address"])
         tap("connect")
         XCTAssertTrue(app.staticTexts["voice-connected"].waitForExistence(timeout: 10), "no connection to the pretend Kokoro")

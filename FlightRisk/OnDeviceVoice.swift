@@ -12,7 +12,11 @@ import FluidAudio
 @MainActor
 final class OnDeviceVoice {
     #if canImport(FluidAudio)
-    static let available = true
+    /// Before iOS 26, Apple's code runs out of stack on any line over a second or so, and takes the app down with it.
+    static var available: Bool {
+        if #available(iOS 26, macOS 26, *) { return true }
+        return false
+    }
     #else
     static let available = false        // the no-Mac build for Swift Playground leaves FluidAudio out
     #endif
