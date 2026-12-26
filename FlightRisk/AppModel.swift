@@ -193,12 +193,11 @@ final class AppModel: ObservableObject {
         let ticket = turnToTalk, theme = self.theme
         audio.stopTalking()
         guard booth.engine != .apple else { return audio.say(text, speaker: speaker, theme: theme, after: after) }
-        let live = booth.live
-        if !live, let url = booth.ready(text, theme: theme), audio.play(clip: url, after: after) { return }
+        if let url = booth.ready(text, theme: theme), audio.play(clip: url, after: after) { return }
         let asked = Date()
         Task {
             let url = await booth.clip(text, about: names.filter { text.contains($0) }, theme: theme,
-                                       within: after + (booth.ahead ? 1.4 : 6), fresh: live)
+                                       within: after + (booth.ahead ? 1.4 : 6))
             guard ticket == turnToTalk else { return }      // still saved for next time
             let left = max(0, after - Date().timeIntervalSince(asked))
             if let url, audio.play(clip: url, after: left) { return }

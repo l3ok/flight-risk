@@ -35,8 +35,8 @@ struct VoiceSections: View {
             if booth.engine != .apple {
                 status
                 Picker("When lines are made", selection: Binding(get: { booth.ahead }, set: { booth.setAhead($0) })) {
+                    Text("As you play").tag(false)
                     Text("Pre-generate").tag(true)
-                    Text("Real-time").tag(false)
                 }
                 .pickerStyle(.segmented)
                 Text(timing).font(.subheadline).opacity(0.85)
@@ -66,14 +66,9 @@ struct VoiceSections: View {
     }
 
     private var timing: String {
-        if booth.ahead {
-            return booth.engine.isFree
-                ? "Lines for every player and theme are recorded while the app is open, starting when you close the settings. Then they play instantly."
-                : "Lines for every player in this theme are recorded when you close the settings. Then they play instantly."
-        }
-        return booth.engine.isFree
-            ? "Every line is made the moment it's needed, even if it was recorded before. Expect a pause; after 6 seconds a recording or the Apple voice steps in."
-            : "Lines are made the moment they're needed. Ones already paid for are played again."
+        booth.ahead
+            ? "Every line that can be known in advance is recorded for this theme and its players while the app is open, starting when you close the settings. Changing theme records that one too."
+            : "Each line is made the first time it's needed, then saved and reused. Expect a pause the first time; after 6 seconds the Apple voice steps in."
     }
 
     @ViewBuilder private var device: some View {

@@ -30,9 +30,9 @@ Pick one under Settings > Voice:
 
 With all but the first, choose when lines are made:
 
-- **Pre-generate** records them when a player is added and keeps them on the device. Kokoro covers every theme, ElevenLabs
-  (which charges per character) only the current one. Lines with a score or two names are recorded the first time they come up.
-- **Real-time** makes each line when it's needed. ElevenLabs lines that were already paid for are reused.
+- **As you play** (the default) makes each line the first time it's needed, then saves it and reuses it from then on.
+- **Pre-generate** records the current theme's lines beforehand, about 170 for the first player and 85 for each one after.
+  Changing theme records that one too. Lines with a score or two names are still made the first time they come up.
 
 Renaming or deleting a player deletes their recordings.
 

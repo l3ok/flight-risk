@@ -42,7 +42,9 @@ final class TourTests: XCTestCase {
                    withVelocity: .slow, thenHoldForDuration: 0.1)
     }
 
-    private func tap(_ id: String) {
+    private func tap(_ id: String) { find(id).tap() }
+
+    private func find(_ id: String) -> XCUIElement {
         let b = app.buttons[id].firstMatch
         // Lists only build what's near the screen, so a button further down doesn't exist until we scroll to it.
         if !b.waitForExistence(timeout: 3) || !clear(b) {
@@ -50,7 +52,7 @@ final class TourTests: XCTestCase {
             for _ in 0..<14 where !clear(b) { dragDown(); usleep(500_000) }
         }
         XCTAssertTrue(b.exists, "no button \(id)")
-        b.tap()
+        return b
     }
 
     private func addPlayer(_ name: String) {
@@ -195,9 +197,9 @@ final class TourTests: XCTestCase {
         tap("voice-abc123")
         shot("17-eleven")
         tap("engine-kokoro")
-        tap("Real-time")
-        shot("17a-real-time")
+        XCTAssertTrue(find("As you play").isSelected, "making lines as you play should be the default")
         tap("Pre-generate")
+        shot("17a-pre-generate")
         XCTAssertTrue(app.staticTexts["voice-connected"].waitForExistence(timeout: 10))
         let volume = app.sliders["Voice volume"]
         for _ in 0..<6 where !volume.waitForExistence(timeout: 1) { dragDown() }

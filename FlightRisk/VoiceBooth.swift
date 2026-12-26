@@ -2,8 +2,8 @@ import FlightRiskCore
 import Security
 import SwiftUI
 
-/// Gets lines recorded by Kokoro or ElevenLabs and keeps them on the iPad. They can all be recorded before anyone needs
-/// them, or made on the spot.
+/// Gets lines recorded by Kokoro or ElevenLabs and keeps them on the iPad. Each is made the first time it's needed,
+/// or they can all be recorded beforehand.
 @MainActor
 final class VoiceBooth: ObservableObject {
     /// Everything stored in the defaults, for the UI tests to clear.
@@ -23,7 +23,7 @@ final class VoiceBooth: ObservableObject {
     @Published private(set) var progress: (done: Int, total: Int)?
     @Published private(set) var bytes = 0
     @Published private(set) var hasKey = false
-    /// Record everything that can be known in advance, or make each line when it's needed.
+    /// Record everything that can be known in advance, rather than each line the first time it's needed.
     @Published private(set) var ahead: Bool
     /// How long the last line took to make, in seconds.
     @Published private(set) var lastTook: Double?
@@ -57,7 +57,7 @@ final class VoiceBooth: ObservableObject {
         address = d.string(forKey: "kokoroAddress") ?? ""
         kokoroVoice = d.string(forKey: "kokoroVoice") ?? ""
         elevenVoice = d.string(forKey: "elevenVoice") ?? ""
-        ahead = d.object(forKey: "recordAhead") as? Bool ?? true
+        ahead = d.object(forKey: "recordAhead") as? Bool ?? false
         let temporary = FileManager.default.temporaryDirectory
         var folder = testing ? temporary : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         device = OnDeviceVoice(folder: folder.appendingPathComponent("Kokoro"))
@@ -261,13 +261,9 @@ final class VoiceBooth: ObservableObject {
 
     func ready(_ text: String, theme: Theme) -> URL? { store.clip(text, voice: label(theme)) }
 
-    /// Lines are being made on the spot. ElevenLabs charges, so what it has already said gets played again.
-    var live: Bool { !ahead && engine.isFree }
-
-    /// Has a line recorded if need be, and waits up to `within` for it. A slow one still gets saved. `fresh` makes it again
-    /// even if there's a recording, which is then only the fallback.
-    func clip(_ text: String, about names: [String], theme: Theme, within: TimeInterval, fresh: Bool = false) async -> URL? {
-        if !fresh, let url = ready(text, theme: theme) { return url }
+    /// Has a line recorded if need be, and waits up to `within` for it. A slow one still gets saved.
+    func clip(_ text: String, about names: [String], theme: Theme, within: TimeInterval) async -> URL? {
+        if let url = ready(text, theme: theme) { return url }
         guard Date() >= restingUntil, record(text, about: names, theme: theme) else { return ready(text, theme: theme) }
         let id = label(theme) + "\n" + text
         let end = Date().addingTimeInterval(within)
@@ -346,32 +342,29 @@ final class VoiceBooth: ObservableObject {
         progress = nil
     }
 
-    /// Records every line that can be known in advance. Kokoro is free, so it does every theme; ElevenLabs only
-    /// this one.
+    /// Records every line of this theme that can be known in advance.
     func prepare(for names: [String], theme: Theme, gentle: Bool) {
         pause()
         guard ahead, maker("", theme) != nil else { return }
-        var wanted: [(text: String, about: [String], theme: Theme)] = []
+        let lines: [(text: String, about: [String])] = Set(names).sorted().flatMap { n in
+            Commentator.remarks(naming: n, theme.narrator, gentle: gentle).map { ($0, [n]) }
+        } + Commentator.fixedRemarks(theme.narrator, gentle: gentle).map { ($0, []) }
         var seen = Set<String>()
-        for t in [theme] + (engine.isFree ? Theme.all.filter { $0.id != theme.id } : []) {
-            let lines = Set(names).sorted().flatMap { n in Commentator.remarks(naming: n, t.narrator, gentle: gentle).map { ($0, [n]) } }
-                + Commentator.fixedRemarks(t.narrator, gentle: gentle).map { ($0, []) }
-            for (text, about) in lines where seen.insert(label(t) + "\n" + text).inserted { wanted.append((text, about, t)) }
-        }
+        var wanted = lines.filter { seen.insert($0.text).inserted }
         let total = wanted.count
-        wanted.removeAll { store.has($0.text, voice: label($0.theme)) }
+        wanted.removeAll { store.has($0.text, voice: label(theme)) }
         guard !wanted.isEmpty else { return }
         progress = (total - wanted.count, total)
         batch = Task {
             for (n, line) in wanted.enumerated() {
                 let before = failures
-                while ready(line.text, theme: line.theme) == nil, failures < before + 3 {      // three strikes and it's skipped
+                while ready(line.text, theme: theme) == nil, failures < before + 3 {      // three strikes and it's skipped
                     while Date() < max(quietUntil, restingUntil) || !running.isEmpty {
                         try? await Task.sleep(nanoseconds: 200_000_000)
                         if Task.isCancelled { return }
                     }
                     if Task.isCancelled { return }
-                    _ = await clip(line.text, about: line.about, theme: line.theme, within: 60)
+                    _ = await clip(line.text, about: line.about, theme: theme, within: 60)
                     if Task.isCancelled { return }
                 }
                 progress = (total - wanted.count + n + 1, total)
