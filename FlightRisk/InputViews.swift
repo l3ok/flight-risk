@@ -164,7 +164,7 @@ private struct BoardFace: View {
     }
 
     /// What holds the board up: a cabinet, a HUD, a ship's wheel, something spiky, a daisy, a cork
-    /// noticeboard or a ring of rugby balls.
+    /// noticeboard, a ring of rugby balls or a fat tyre.
     private func surround(_ ctx: GraphicsContext, _ g: BoardGeometry) {
         let u = g.unit
         var raised = ctx
@@ -245,6 +245,29 @@ private struct BoardFace: View {
                     seam.addQuadCurve(to: g.polar(1.45, a), control: g.polar(1.3, a + side * 6))
                 }
                 ctx.stroke(seam, with: .color(theme.cream), lineWidth: 2 * u)
+            }
+        case .plate:
+            raised.fill(g.disc(1.115), with: .color(Color(red: 0.10, green: 0.10, blue: 0.13)))
+            for step in 0..<60 {        // the tread
+                let a = Double(step) * 6
+                var groove = Path()
+                groove.move(to: g.polar(1.075, a))
+                groove.addLine(to: g.polar(1.115, a + 2.5))
+                ctx.stroke(groove, with: .color(Color(red: 0.30, green: 0.31, blue: 0.37)), lineWidth: 2.5 * u)
+            }
+            for corner in 0..<4 {       // wheel nuts
+                let a = Double(corner) * 90 + 45
+                var nut = Path()
+                for side in 0..<6 {
+                    let t = Double(side) * .pi / 3
+                    let centre: Double = 1.33 * sin(a * .pi / 180), middle: Double = -1.33 * cos(a * .pi / 180)
+                    let dot = g.point(centre + 0.1 * cos(t), middle + 0.1 * sin(t))
+                    if side == 0 { nut.move(to: dot) } else { nut.addLine(to: dot) }
+                }
+                nut.closeSubpath()
+                raised.fill(nut, with: .color(Color(red: 0.76, green: 0.80, blue: 0.87)))
+                ctx.stroke(nut, with: .color(theme.ink), lineWidth: 2 * u)
+                ctx.fill(spot(g, 1.33, a, 0.05, 0.05), with: .color(Color(red: 0.35, green: 0.39, blue: 0.48)))
             }
         }
 

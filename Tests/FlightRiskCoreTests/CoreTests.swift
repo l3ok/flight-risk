@@ -469,22 +469,13 @@ final class HallOfFameTests: XCTestCase {
 }
 
 final class CommentaryTests: XCTestCase {
-    private let frequent: Set<EventKind> = [.miss, .bust, .awfulTurn, .threeMisses, .treble, .closed, .leadChange, .dud]
-
     func testEveryNarratorHasPlentyToSayAndNeverRepeatsItself() {
         for narrator in Narrator.allCases {
             for kind in EventKind.allCases {
                 let savage = Commentator.pool(kind, narrator, gentle: false)
-                let least = MC.of(narrator) != nil ? 3 : frequent.contains(kind) ? 20 : 8     // recordings cost money
-                XCTAssertGreaterThanOrEqual(savage.count, least, "\(narrator) \(kind)")
+                XCTAssertGreaterThanOrEqual(savage.count, 3, "\(narrator) \(kind)")
                 XCTAssertEqual(Set(savage).count, savage.count, "duplicate line in \(narrator) \(kind)")
-                // A win is the only event with a victim that can also happen without one.
-                if kind == .win { XCTAssertGreaterThanOrEqual(savage.filter { !$0.contains("{victim}") }.count, 5) }
                 XCTAssertGreaterThanOrEqual(Commentator.pool(kind, narrator, gentle: true).count, 2, "\(narrator) \(kind)")
-                for line in savage + Commentator.pool(kind, narrator, gentle: true) {
-                    let s = Commentator.fill(line, GameEvent(kind, 0, victim: 1, value: 7), ["Ann", "Bob"])
-                    XCTAssertFalse(s.contains("{"), s)
-                }
             }
             for moment in Moment.allCases {
                 var teller = Commentator(seed: 2)
@@ -496,13 +487,9 @@ final class CommentaryTests: XCTestCase {
         }
     }
 
-    /// Events must carry whatever their lines ask for.
-    func testRealGamesNeverLeaveAPlaceholder() {
+    func testRandomGamesFinish() {
         var rng = SeededGenerator(seed: 7)
-        var teller = Commentator(seed: 1)
         var seen: Set<EventKind> = []
-        // What each kind of event sometimes turns up without.
-        var lacksValue: Set<EventKind> = [], lacksVictim: Set<EventKind> = []
         for kind in GameKind.allCases {
             for round in 0..<60 {
                 var m = match(kind, max(kind.minPlayers, 1 + round % 4)) {
@@ -513,29 +500,13 @@ final class CommentaryTests: XCTestCase {
                     var dart = Dart(n == 21 ? 25 : n, Int.random(in: 1...3, using: &rng))
                     // Random throwers can miss a finish for ever, so sometimes aim for it.
                     if let aim = m.state.checkoutHint?.first, Bool.random(using: &rng) { dart = aim }
-                    let events = m.record(.dart(dart))
-                    for e in events {
-                        seen.insert(e.kind)
-                        if e.value == nil { lacksValue.insert(e.kind) }
-                        if e.victim == nil { lacksVictim.insert(e.kind) }
-                    }
-                    let said = teller.remark(events, names: ["a", "b", "c", "d"], narrator: .ghost, gentle: round % 5 == 0)
-                    XCTAssertFalse(said?.contains("{") ?? false, said ?? "")
+                    seen.formUnion(m.record(.dart(dart)).map(\.kind))
                     XCTAssertFalse(m.state.players[m.state.current].isOut && !m.state.isOver)
                 }
                 if kind != .clock { XCTAssertTrue(m.state.isOver, "\(kind) never ends \(round) \(m.config) \(m.state.players)") }
             }
         }
         XCTAssertTrue(seen.isSuperset(of: [.dud, .missedCheckout]))
-        for narrator in Narrator.allCases {
-            for kind in seen {
-                for line in Commentator.pool(kind, narrator, gentle: false) + Commentator.pool(kind, narrator, gentle: true) {
-                    XCTAssertFalse(line.contains("{value}") && lacksValue.contains(kind), "\(narrator) \(kind) \(line)")
-                    // Only a win copes without a victim: its other lines get used instead.
-                    XCTAssertFalse(line.contains("{victim}") && lacksVictim.contains(kind) && kind != .win, "\(narrator) \(kind) \(line)")
-                }
-            }
-        }
     }
 
     func testDudMissedCheckoutAndLastPlace() {
@@ -556,21 +527,10 @@ final class CommentaryTests: XCTestCase {
         XCTAssertEqual(e.first { $0.kind == .win }?.victim, 1)
     }
 
-    func testOnlyAClosedNumberIsCalledBull() {
-        for narrator in Narrator.allCases {
-            for kind in [EventKind.awfulTurn, .halved, .closed] {
-                for line in Commentator.pool(kind, narrator, gentle: false) where line.contains("{value}") {
-                    let s = Commentator.fill(line, GameEvent(kind, 0, value: 25), ["Ann"])
-                    XCTAssertEqual(s.contains("25"), kind != .closed, s)
-                }
-            }
-        }
-    }
-
     func testNoRepeatUntilThePoolIsUsedUpNorAcrossTheReshuffle() {
         var teller = Commentator(seed: 3)
         let pool = Commentator.pool(.bust, .robot, gentle: false).count
-        let said = (0..<pool * 20).compactMap { _ in teller.remark([GameEvent(.bust, 0)], names: ["Ann"], narrator: .robot) }
+        let said = (0..<pool * 20).compactMap { _ in teller.remark([GameEvent(.bust, 0)], narrator: .robot) }
         XCTAssertEqual(Set(said.prefix(pool)).count, pool)
         XCTAssertFalse(zip(said, said.dropFirst()).contains { $0 == $1 })
     }

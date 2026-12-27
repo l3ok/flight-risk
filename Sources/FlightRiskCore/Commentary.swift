@@ -13,7 +13,7 @@ public struct SeededGenerator: RandomNumberGenerator, Sendable {
 
 /// Who is doing the heckling. Each theme brings its own.
 public enum Narrator: String, CaseIterable, Sendable {
-    case gerald, robot, pirate, ghost, spy, brit, braai
+    case gerald, robot, pirate, ghost, spy, brit, braai, bimmer
 }
 
 /// Things worth saying that aren't caused by a dart.
@@ -29,21 +29,14 @@ public struct Commentator: Sendable {
     public init(seed: UInt64) { rng = SeededGenerator(seed: seed) }
 
     /// One remark about the most interesting thing that just happened, or nil to stay quiet.
-    public mutating func remark(_ events: [GameEvent], names: [String], narrator: Narrator = .gerald,
-                                gentle: Bool = false) -> String? {
-        guard let e = events.first else { return nil }
+    public mutating func remark(_ events: [GameEvent], narrator: Narrator, gentle: Bool = false) -> String? {
+        guard let kind = events.first?.kind else { return nil }
         // Nobody wants a comment on every single stray or treble.
-        if (e.kind == .miss || e.kind == .treble) && Bool.random(using: &rng) { return nil }
-        // Separate decks with and without a victim, so one never deals the other's lines.
-        let line = draw("\(e.kind) \(narrator) \(gentle) \(e.victim != nil)") {
-            // Solo games have nobody to point at.
-            Self.pool(e.kind, narrator, gentle: gentle).filter { e.victim != nil || !$0.contains("{victim}") }
-        }
-        return Self.fill(line, e, names)
+        if (kind == .miss || kind == .treble) && Bool.random(using: &rng) { return nil }
+        return draw("\(kind) \(narrator) \(gentle)") { Self.pool(kind, narrator, gentle: gentle) }
     }
 
-    public mutating func line(_ moment: Moment, name: String = "", narrator: Narrator = .gerald,
-                              gentle: Bool = false) -> String {
+    public mutating func line(_ moment: Moment, name: String = "", narrator: Narrator, gentle: Bool = false) -> String {
         draw("\(moment) \(narrator) \(gentle)") { Self.pool(moment, narrator, gentle: gentle) }
             .replacing("{player}", with: name)
     }
@@ -61,26 +54,12 @@ public struct Commentator: Sendable {
         return last
     }
 
-    static func fill(_ line: String, _ e: GameEvent, _ names: [String]) -> String {
-        var s = line.replacing("{player}", with: names[e.player])
-        if let v = e.victim { s = s.replacing("{victim}", with: names[v]) }
-        if let v = e.value { s = s.replacing("{value}", with: v == 25 && e.kind == .closed ? "bull" : String(v)) }
-        return s
-    }
-
     public static func pool(_ kind: EventKind, _ narrator: Narrator, gentle: Bool) -> [String] {
-        if let mc = MC.of(narrator) { return mc.pool(kind.rawValue, gentle: gentle) }
-        if gentle { return split(Lines.gentle[kind]) }
-        return split(Lines.savage[kind]) + split(Lines.voiced[narrator]?[kind])
+        MC.of(narrator).pool(kind.rawValue, gentle: gentle)
     }
 
     public static func pool(_ moment: Moment, _ narrator: Narrator, gentle: Bool) -> [String] {
-        // Nobody reads the idle ones out, so those can use a name.
-        if moment != .idle, let mc = MC.of(narrator) { return mc.pool(moment.rawValue, gentle: gentle) }
-        return split(gentle ? Lines.gentleMoments[moment] : Lines.moments[narrator]?[moment])
-    }
-
-    private static func split(_ text: String?) -> [String] {
-        (text ?? "").split(separator: "\n").map(String.init)
+        guard moment == .idle else { return MC.of(narrator).pool(moment.rawValue, gentle: gentle) }
+        return (gentle ? Lines.gentleIdle : Lines.idle[narrator]!).split(separator: "\n").map(String.init)
     }
 }

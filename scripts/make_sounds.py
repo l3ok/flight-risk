@@ -332,6 +332,37 @@ def whistle(d):
     return (np.sin(2 * np.pi * np.cumsum(f) / SR) * (.65 + .35 * np.sin(2 * np.pi * 34 * t)) + .1 * filt(noise(d), "band", (2000, 6000))) * curve(d, (0, 0), (.015, 1), (d - .03, 1), (d, 0))
 
 
+def engine(d, *revs, load=1.0):
+    """A straight six: three bangs per turn of the crank, not quite even, through a loud exhaust. `revs` are (time, rpm)."""
+    t = secs(d)
+    rpm = curve(d, *revs) * (1 + .15 * uniform_filter1d(noise(d), 1500))
+    x = harmonics(rpm / 60, lambda k: (1 if k % 3 == 0 else .3 if k % 3 == 1 else .2) / k ** .55, 60)
+    x = np.tanh(2.2 * x / np.abs(x).max()) + .12 * filt(noise(d), "band", (600, 4000)) * np.clip(rpm / 6000, 0, 1)
+    return filt(x, "low", 4200) * load * curve(d, (0, 0), (.03, 1), (d - .08, .9), (d, 0)) * np.interp(rpm, [600, 7000], [.55, 1])
+
+
+def tyres(d):
+    """Rubber complaining: several unsteady squeals and some scrub."""
+    t = secs(d)
+    x = sum(harmonics(f * curve(d, (0, .92), (d * .3, 1.04), (d, .85)) * (1 + .02 * np.sin(2 * np.pi * rng.uniform(5, 11) * t) + .3 * uniform_filter1d(noise(d), 900)),
+                      lambda k: 1 / k ** 1.2, 8) for f in (780, 1030, 1290))
+    return (x * .4 + .35 * filt(noise(d), "band", (900, 5000))) * curve(d, (0, 0), (.03, 1), (d * .75, .9), (d, 0))
+
+
+def psssh(d):
+    """A blow-off valve lets go."""
+    t = secs(d)
+    return filt(noise(d), "high", 2200) * np.exp(-t / (d * .3)) * (1 + .5 * np.sin(2 * np.pi * np.cumsum(curve(d, (0, 48), (d, 16))) / SR))
+
+
+def spanner(f):
+    return ring(.3, [(f, 1, .16), (f * 2.76, .7, .1), (f * 5.4, .4, .05)], .3)
+
+
+def hooter(d):
+    return np.tanh(2 * saws([415, 523], d, .003, 3)) * curve(d, (0, 0), (.012, 1), (d - .02, 1), (d, 0))
+
+
 # --- rooms and finishing ---
 
 def room(x, size, wet, bright=5000, early=0.012):
@@ -401,6 +432,7 @@ CRYPT = dict(size=2.3, wet=0.55, bright=3800, early=0.03)
 LOUNGE = dict(size=0.6, wet=0.3, bright=6500)
 FLAT = dict(size=0.3, wet=0.2, bright=4000)
 VELD = dict(size=0.9, wet=0.16, bright=3500, early=0.04)
+STREET = dict(size=0.8, wet=0.2, bright=4500, early=0.03)
 C, D, E, F, G, A, B = 60, 62, 64, 65, 67, 69, 71
 
 
@@ -543,6 +575,22 @@ SOUNDS = {
     "braai_quack": lambda: room(place(1.0, (0, 1, hadeda(.2)), (.25, .9, hadeda(.2)), (.5, 1, hadeda(.36))), **VELD),
     "braai_doom": lambda: room(place(2.4, (0, .8, whistle(.22)), (.3, .9, whistle(.7)), (1.0, 1.3, drum(90, .9)), (1.05, 1, crowd(1.3, 26, "ooh"))), **VELD),
     "braai_pop": lambda: room(marimba(midi(84), .15), **VELD),
+
+    # Chatsworth Drift: a straight six, tyres, a turbo, spanners and a street full of hooters.
+    "bimmer_thunk": lambda: room(place(.4, (0, 1, dart(1.0, .8, 1.05)), (.01, .3, spanner(1150))), **STREET),
+    "bimmer_thunk2": lambda: room(place(.4, (0, 1, dart(1.1, .7, .95)), (.01, .3, spanner(960))), **STREET),
+    "bimmer_thunk3": lambda: room(place(.4, (0, 1, dart(.9, .9, 1.15)), (.01, .3, spanner(1380))), **STREET),
+    "bimmer_boing": lambda: room(tyres(.45), **STREET),
+    "bimmer_zap": lambda: room(place(.8, (0, .9, engine(.3, (0, 2600), (.3, 5200))), (.28, 1, psssh(.45))), **STREET),
+    "bimmer_ding": lambda: room(place(1.2, (0, 1, hooter(.13)), (.2, 1, hooter(.13)), (.4, 1.1, hooter(.4))), **STREET),
+    "bimmer_trombone": lambda: room(place(2.2, *[(i * .2, .7, engine(.17, (0, 500), (.08, 800), (.17, 450))) for i in range(5)], (1.0, 1, engine(.9, (0, 1500), (.35, 900), (.9, 260))), (1.85, 1, boom(.3, 200, 80, crack=.8))), **STREET),
+    "bimmer_groan": lambda: room(crowd(1.5, 16, "groan"), **STREET),
+    "bimmer_fanfare": lambda: room(place(3.6, (0, 1.1, engine(.55, (0, 1200), (.45, 6400), (.55, 5000))), (.55, 1, engine(.55, (0, 3800), (.45, 6800), (.55, 5200))), (1.1, 1.1, engine(1.0, (0, 4200), (.8, 7000), (1.0, 5200))),
+                                         (1.2, 1, crowd(2.3, 26, "cheer")), (2.1, .7, hooter(.14)), (2.32, .7, hooter(.14)), (2.54, .8, hooter(.5)), (2.05, .8, psssh(.5))), **STREET),
+    "bimmer_airhorn": lambda: room(place(3.2, (0, 1, engine(2.6, (0, 2500), (.4, 6500), (.9, 5600), (1.4, 6900), (2.0, 5800), (2.6, 6900))), (.25, .9, tyres(2.3)), (.8, .9, crowd(2.3, 24, "cheer")), (2.6, .9, psssh(.5))), **STREET),
+    "bimmer_quack": lambda: room(place(.5, *[(at, 1, fade(saws([f], .08, .002, 2), .002, .01)) for at, f in ((0, 1250), (.14, 1250))], (.02, .5, spanner(700))), **STREET),      # the alarm
+    "bimmer_doom": lambda: room(place(2.6, (0, 1, engine(1.5, (0, 900), (1.4, 5800), (1.5, 6000))), (0, .5, sweep(noise(1.5), [(0, 900), (1.5, 6500)], 1.2) * curve(1.5, (0, 0), (1.4, 1), (1.5, 0))), (1.5, 1.2, psssh(.7)), (1.5, .9, boom(1.0, 160, 50, crack=.3))), **STREET),
+    "bimmer_pop": lambda: room(place(.16, (0, 1, spanner(2100)[: int(SR * .06)]), (.07, .6, spanner(1700)[: int(SR * .06)])), **STREET),
 }
 QUIET = {"thunk": -12, "pop": -15, "zap": -10, "boing": -9}     # the ones heard all night sit under the big moments
 

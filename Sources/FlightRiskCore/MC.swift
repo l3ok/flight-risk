@@ -7,8 +7,8 @@ public struct MC: Sendable {
 
     private static let cast: [Narrator: MC] = MCLines.scripts.mapValues(MC.init)
 
-    /// The host for this narrator, if one has been recorded.
-    public static func of(_ narrator: Narrator) -> MC? { cast[narrator] }
+    /// The host for this narrator. Every one has a script.
+    public static func of(_ narrator: Narrator) -> MC { cast[narrator]! }
 
     private init(script: String) {
         var lines: [String: [(text: String, rude: Bool)]] = [:]

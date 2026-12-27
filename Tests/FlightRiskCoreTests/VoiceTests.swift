@@ -3,23 +3,26 @@ import XCTest
 
 final class VoiceTests: XCTestCase {
     /// The recordings are found by their words, so the words have to be fixed.
-    func testTheHostsScriptIsFixedAndCoversEverything() throws {
-        let mc = try XCTUnwrap(MC.of(.spy))
-        XCTAssertNil(MC.of(.gerald))
+    func testTheHostsScriptIsFixedAndCoversEverything() {
+        for narrator in Narrator.allCases { check(narrator) }
+        // A name for the file that must never change, or the recordings go missing.
+        XCTAssertEqual(MC.clip("Bust, baby! And not the kind I like.", .spy), "mc_spy_e4298c7a697b59e9")
+    }
+
+    private func check(_ narrator: Narrator) {
+        let mc = MC.of(narrator)
         XCTAssertEqual(mc.everything.count, 106)
-        XCTAssertEqual(Set(mc.everything.map { MC.clip($0, .spy) }).count, 106)
+        XCTAssertEqual(Set(mc.everything.map { MC.clip($0, narrator) }).count, 106)
         XCTAssertFalse(mc.everything.contains { $0.contains("{") || $0.contains("[") || $0.contains("*") })
         let topics = Set(EventKind.allCases.map(\.rawValue) + Moment.allCases.filter { $0 != .idle }.map(\.rawValue))
         XCTAssertEqual(Set(mc.topics), topics)
         var teller = Commentator(seed: 5)
         for kind in EventKind.allCases {
             for _ in 0..<20 {
-                guard let said = teller.remark([GameEvent(kind, 0, victim: 1, value: 7)], names: ["Ann", "Bo"], narrator: .spy) else { continue }
+                guard let said = teller.remark([GameEvent(kind, 0, victim: 1, value: 7)], narrator: narrator) else { continue }
                 XCTAssertTrue(mc.everything.contains(said), said)
             }
         }
-        // A name for the file that must never change, or the recordings go missing.
-        XCTAssertEqual(MC.clip("Bust, baby! And not the kind I like.", .spy), "mc_spy_e4298c7a697b59e9")
     }
 
     func testTheHostGoesEasy() {

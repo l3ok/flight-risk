@@ -3,7 +3,7 @@ import CoreText
 import SwiftUI
 import UIKit
 
-enum CardStyle { case sticker, neon, parchment, tombstone, groovy, ticket, plank }
+enum CardStyle { case sticker, neon, parchment, tombstone, groovy, ticket, plank, plate }
 
 /// What a card or button is for; each theme picks the colour.
 enum Tone { case plain, primary, go, danger, info, muted }
@@ -83,7 +83,7 @@ struct Theme: Identifiable {
 
     static func named(_ id: String) -> Theme { all.first { $0.id == id } ?? pub }
 
-    static let all = [pub, neon, pirate, haunted, spy, brit, braai]
+    static let all = [pub, neon, pirate, haunted, spy, brit, braai, bimmer]
 
     private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r, green: g, blue: b) }
 
@@ -148,14 +148,24 @@ struct Theme: Identifiable {
                  .eliminated: "BYE. BYE. BYE.", .halved: "SERVICE CHARGE!", .threeMisses: "MORTIFYING!", .missedCheckout: "TYPICAL."])
 
     static let braai = Theme(
-        id: "braai", name: "Bok Braai", host: "Tannie Tongs", narrator: .braai, style: .plank,
+        id: "braai", name: "Bok Braai", host: "Stompie van der Skrum", narrator: .braai, style: .plank,
         ink: rgb(0.06, 0.09, 0.05), cream: rgb(1.0, 0.95, 0.83), plum: rgb(0.03, 0.25, 0.17),
         tomato: rgb(0.97, 0.47, 0.30), mint: rgb(0.45, 0.79, 0.42), sun: rgb(1.0, 0.77, 0.18), sky: rgb(0.52, 0.80, 0.92),
         boardDark: rgb(0.04, 0.20, 0.13), boardLight: rgb(0.96, 0.87, 0.64),
         panelTop: rgb(0.03, 0.33, 0.22), panelBottom: rgb(0.02, 0.19, 0.13), edge: rgb(0.90, 0.68, 0.16), panelText: rgb(1.0, 0.95, 0.83),
         titleFont: "boogaloo", titleScale: 1.1, design: .rounded, confetti: ["🏉", "🔥", "🥩", "🇿🇦"],
         stamps: [.bust: "BURNT!", .maximum: "180! LEKKER!", .bullseye: "OVER THE POSTS!", .shanghai: "SHANGHAI, BRU!",
-                 .eliminated: "RED CARD!", .halved: "TAXED!", .threeMisses: "LOAD SHEDDING!", .missedCheckout: "EISH!"])
+                 .eliminated: "RED CARD!", .halved: "TAXED!", .threeMisses: "SIN BIN!", .missedCheckout: "DROPPED IT!"])
+
+    static let bimmer = Theme(
+        id: "bimmer", name: "Chatsworth Drift", host: "Jensen Naidoo", narrator: .bimmer, style: .plate,
+        ink: rgb(0.04, 0.05, 0.12), cream: rgb(0.95, 0.97, 1.0), plum: rgb(0.10, 0.10, 0.27),
+        tomato: rgb(0.98, 0.33, 0.33), mint: rgb(0.35, 0.86, 0.60), sun: rgb(1.0, 0.76, 0.22), sky: rgb(0.40, 0.76, 1.0),
+        boardDark: rgb(0.08, 0.09, 0.17), boardLight: rgb(0.86, 0.90, 0.96),
+        panelTop: rgb(0.14, 0.17, 0.32), panelBottom: rgb(0.06, 0.07, 0.16), edge: rgb(0.40, 0.76, 1.0), panelText: rgb(0.95, 0.97, 1.0),
+        titleFont: "racingsansone", titleScale: 1.02, design: .default, confetti: ["🏁", "🛞", "🔧", "💨"],
+        stamps: [.bust: "ENGINE BLOWN!", .maximum: "180 KM/H!", .bullseye: "PARKED IT!", .shanghai: "FULL SEND!",
+                 .eliminated: "WRITTEN OFF!", .halved: "ON BRICKS!", .threeMisses: "BREAKDOWN!", .missedCheckout: "STALLED!"])
 }
 
 private struct ThemeKey: EnvironmentKey {
@@ -177,7 +187,7 @@ extension View {
 }
 
 /// The outline of a card: a chunky sticker, a clipped neon panel, torn parchment, a headstone, a pebble of groovy
-/// plastic, a bus ticket or a sawn plank.
+/// plastic, a bus ticket, a sawn plank or a number plate.
 struct CardShape: Shape {
     let style: CardStyle
 
@@ -251,6 +261,8 @@ struct CardShape: Shape {
             p.addQuadCurve(to: CGPoint(x: r.minX + c, y: r.minY), control: CGPoint(x: r.minX + c, y: r.minY + c))
             p.closeSubpath()
             return p
+        case .plate:
+            return Path(roundedRect: r, cornerRadius: 8)
         case .plank:        // nobody's saw is that straight
             var p = Path()
             p.move(to: CGPoint(x: r.minX + 5, y: r.minY + 3))

@@ -209,9 +209,7 @@ final class AppModel: ObservableObject {
         hush()
         if voiceOn {
             booth.wake()
-            if MC.of(theme.narrator) != nil {
-                speak("\(players[0].name) to throw first.", host: opening, names: [players[0].name], after: 0.4)
-            }
+            speak("\(players[0].name) to throw first.", host: opening, names: [players[0].name], after: 0.4)
         }
         if soundsOn {
             audio.warm(theme.id)
@@ -229,14 +227,13 @@ final class AppModel: ObservableObject {
     func record(_ entry: Entry, at tap: CGPoint? = nil) {
         guard var m = save.match, !m.state.isOver else { return }
         taps[m.entries.count] = tap
-        let thrower = m.state.current
         let names = m.players.map(\.name)
         let events = m.record(entry)
         save.sync(m)
         persist()
 
         let turnEnded = m.state.isOver || m.state.turnDarts.isEmpty
-        let remark = gerald.remark(events, names: names, narrator: theme.narrator, gentle: gentle)
+        let remark = gerald.remark(events, narrator: theme.narrator, gentle: gentle)
         if let remark { say(remark) }
         mood = Self.mood(for: events.first?.kind)
 
@@ -256,14 +253,8 @@ final class AppModel: ObservableObject {
             // Leave the effect room for its punchline.
             let wait = soundsOn && effect != nil ? 0.9 : 0.25
             let scored = turnEnded && m.config.kind != .killer && m.config.kind != .clock ? m.state.lastTurn : nil
-            if MC.of(theme.narrator) != nil {
-                let call = Announcer.call(events, names: names, turn: scored)
-                if call != nil || remark != nil { speak(call, host: remark, names: names, after: wait) }
-            } else if let remark {
-                speak(remark, names: names, after: wait)
-            } else if let scored {
-                speak("\(names[thrower]), \(scored.points)", names: names, after: wait)
-            }
+            let call = Announcer.call(events, names: names, turn: scored)
+            if call != nil || remark != nil { speak(call, host: remark, names: names, after: wait) }
         }
     }
 
@@ -279,7 +270,7 @@ final class AppModel: ObservableObject {
         say(excuse)
         hush()
         if soundsOn { audio.play("pop", theme: theme.id) }
-        if voiceOn, MC.of(theme.narrator) != nil { speak(nil, host: excuse, after: 0.2) }
+        if voiceOn { speak(nil, host: excuse, after: 0.2) }
     }
 
     func clearSplash(_ id: Int) {

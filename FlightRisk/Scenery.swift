@@ -45,7 +45,8 @@ struct Backdrop: View {
     }
 }
 
-/// Dust in the pub, warp streaks in space, sea glints, wisps in the manor, lava-lamp blobs, rain, and sparks off the fire.
+/// Dust in the pub, warp streaks in space, sea glints, wisps in the manor, lava-lamp blobs, rain, sparks
+/// off the fire and tyre smoke.
 private struct Drift: View {
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -86,6 +87,11 @@ private struct Drift: View {
                         let glow: Double = (1 - rise) * (0.5 + twinkle)
                         let tint: Color = i % 2 == 0 ? theme.tomato : theme.sun
                         ctx.fill(Path(ellipseIn: CGRect(x: lane + sway * (1 + rise * 2), y: height * (1 - rise), width: 4, height: 4)), with: .color(tint.opacity(glow)))
+                    case "bimmer":
+                        let rise: Double = (t * speed * 2 + k * 0.618).truncatingRemainder(dividingBy: 1)
+                        let r: Double = 30 + rise * 110
+                        ctx.fill(Path(ellipseIn: CGRect(x: lane + sway * 3 - r / 2, y: height * (1 - rise * 0.5) - r / 2, width: r, height: r * 0.7)),
+                                 with: .color(theme.cream.opacity(0.07 * (1 - rise))))
                     default:
                         let y: Double = height * (1 - phase)
                         ctx.fill(Path(ellipseIn: CGRect(x: lane + sway, y: y, width: 5, height: 5)), with: .color(theme.sun.opacity(twinkle)))
