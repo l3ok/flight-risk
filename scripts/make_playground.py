@@ -58,8 +58,9 @@ for source in sorted((ROOT / "Sources" / "FlightRiskCore").glob("*.swift")) + so
 
 for wav in (ROOT / "FlightRisk" / "Sounds").glob("*.wav"):
     shutil.copy(wav, OUT / "Resources")
-for clip in (ROOT / "FlightRisk" / "MC").glob("*.mp3"):       # not in git, so there may be none
-    shutil.copy(clip, OUT / "Resources")
+for recorded in ("MC", "SFX"):       # not in git, so there may be none
+    for clip in (ROOT / "FlightRisk" / recorded).glob("*_*.*"):
+        shutil.copy(clip, OUT / "Resources")
 for art in (ROOT / "FlightRisk" / "Art").glob("*"):
     shutil.copy(art, OUT / "Resources")
 for font in (ROOT / "FlightRisk" / "Fonts").rglob("*.*"):    # the licences have to travel with them

@@ -66,6 +66,10 @@ Dash's recordings were made with [elevenlabs.io](https://elevenlabs.io) on a pla
 promise, so they aren't in this repository. Without recordings the announcer reads the hosts' lines too. To add your own, put one MP3 per line in
 `FlightRisk/MC` before running `xcodegen generate`, each named by `MC.clip`.
 
+**Sound effects** in `FlightRisk/Sounds` are computer-made by `scripts/make_sounds.py`. The author's copy uses ones generated with
+elevenlabs.io instead, whose terms don't allow sharing them as separate files, so they aren't here either. To use your own, put them in
+`FlightRisk/SFX` as `sfx_<theme>_<name>.wav`, such as `sfx_pub_thunk.wav`; anything missing falls back to the computer-made one.
+
 Renaming or deleting a player deletes the announcer's recordings of them.
 
 ## Run it on an iPad with no Mac
