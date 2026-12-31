@@ -228,7 +228,7 @@ private struct Controls: View {
 }
 
 /// This turn's three darts and what to do next.
-private struct TurnPanel: View {
+struct TurnPanel: View {
     let match: Match
     /// Keeps the last turn on show, faded, until the next dart. Not on a hero card, where they'd look like the new player's.
     var showsLast = true
@@ -361,7 +361,7 @@ private struct WaitingRow: View {
 }
 
 /// Portrait has no room for a hero, so everyone gets a card and the current one is bigger.
-private struct CardStrip: View {
+struct CardStrip: View {
     let match: Match
 
     var body: some View {
@@ -512,7 +512,7 @@ private struct CricketRow: View {
 }
 
 /// Portrait is wide enough for one line each.
-private struct CricketGrid: View {
+struct CricketGrid: View {
     let match: Match
     @Environment(\.theme) private var theme
 

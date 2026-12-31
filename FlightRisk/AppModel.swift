@@ -46,6 +46,9 @@ final class AppModel: ObservableObject {
     private let audio = SoundBoard()
     /// Makes the announcer's lines with Kokoro.
     let booth: VoiceBooth
+    let clubs: ClubHouse
+    /// The club that the next game set up is for, when it was started from there.
+    var nextClub: String?
     /// Counts spoken lines, so one that arrives late can tell it's been overtaken.
     private var turnToTalk = 0
     private let file: URL
@@ -59,6 +62,7 @@ final class AppModel: ObservableObject {
             for key in ["keypad", "speaker", "theme", "voice", "gentle", "voiceVolume", "effectsVolume", "buzzerVolume"] + VoiceBooth.settings { UserDefaults.standard.removeObject(forKey: key) }
         }
         booth = VoiceBooth(testing: testing)
+        clubs = ClubHouse(folder: folder, testing: testing)
         save = SaveData.load(from: file)
         let id = UserDefaults.standard.string(forKey: "theme") ?? Theme.pub.id
         themeID = id
@@ -195,11 +199,14 @@ final class AppModel: ObservableObject {
 
     // MARK: - Playing
 
-    func start(_ config: GameConfig, players: [Player]) {
+    func start(_ config: GameConfig, players: [Player], club: String? = nil) {
         var config = config
         config.killerNumbers = []       // every Killer game draws new numbers
-        save.sync(Match(config: config, players: players))
+        if let old = match, !old.state.isOver { clubs.post(old, calledOff: true) }
+        let new = Match(config: config, players: players, club: club)
+        save.sync(new)
         persist()
+        clubs.post(new)
         mood = .happy
         splash = nil
         taps = [:]
@@ -220,7 +227,7 @@ final class AppModel: ObservableObject {
     /// Same game and crew, with the next person throwing first.
     func rematch() {
         guard let m = match else { return }
-        start(m.config, players: Array(m.players.dropFirst()) + Array(m.players.prefix(1)))
+        start(m.config, players: Array(m.players.dropFirst()) + Array(m.players.prefix(1)), club: m.club)
     }
 
     /// The only way a dart gets into the game.
@@ -231,6 +238,7 @@ final class AppModel: ObservableObject {
         let events = m.record(entry)
         save.sync(m)
         persist()
+        clubs.post(m)
 
         let turnEnded = m.state.isOver || m.state.turnDarts.isEmpty
         let remark = gerald.remark(events, narrator: theme.narrator, gentle: gentle)
@@ -264,6 +272,7 @@ final class AppModel: ObservableObject {
         taps[m.entries.count] = nil
         save.sync(m)
         persist()
+        clubs.post(m)
         mood = .shocked
         splash = nil
         let excuse = gerald.line(.undo, narrator: theme.narrator, gentle: gentle)

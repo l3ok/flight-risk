@@ -16,6 +16,36 @@ Games are saved after every dart. The hall of fame keeps the top three performan
 Scores and insults can be read out loud, by name, in a choice of voices (see below).
 The voice, sound effects and buzzers each have a volume slider, and can be switched off.
 
+## Clubs
+
+Start a club, share its invite link, and play games that count. Members get:
+
+- **Live games:** follow any club game dart by dart from anywhere.
+- **Plans:** schedule a darts night, share it, and see who's in, out or keeping quiet.
+- **League table:** this month or all time. A win is 3 points, second of three or more (or a draw) is 2, playing is 1, playing alone is 0.
+- **Hall of fame and history** for the whole club.
+
+One device scores; pick the club under "Who's throwing?". It works without a signal and catches up later.
+There are no accounts: joining puts a key in the device's keychain. "Use this club on another device" makes a link for a second one.
+
+Clubs live in `server/`, a Cloudflare Worker with one Durable Object per club. To run your own (the free plan will do):
+
+    cd server
+    npm install
+    npx wrangler login
+    npm run deploy
+
+Put the address it prints in `CLUB_SERVER` in `project.yml` and run `xcodegen generate`. While that's empty the app has no clubs.
+
+With a paid Apple Developer account, two more things in `server/wrangler.jsonc` (then deploy again):
+
+- `INSTALL_URL`: your TestFlight or App Store link, which invite pages offer to people without the app.
+- `APPLE_TEAM_ID`: lets invites open the app without stopping at the web page. The app also needs the Associated Domains
+  capability with `applinks:` and the server's address, which a free Apple ID can't have.
+
+`npm test` runs the server's tests. For the app's client against a real server, run `npm run dev`, then
+`CLUB_SERVER=http://localhost:8787 swift test` from the top folder.
+
 ## Voices
 
 **The announcer** calls names and scores. Pick one under Settings > Voice:
@@ -66,6 +96,7 @@ pick your team, choose "Any iOS Device" and then Product > Archive > Distribute 
 - `Sources/FlightRiskCore`: rules, board geometry, commentary, saving. `swift test` runs on macOS or Linux.
 - `FlightRisk/`: the SwiftUI app.
 - `scripts/typecheck.sh`: type-checks the app on Linux against stand-ins for Apple's frameworks.
+- `server/`: the clubs' server.
 - `kokoro/`: the voice server.
 - `scripts/pretend_voices.py`: stands in for both voice services in the UI tests.
 - `scripts/make_sounds.py`: synthesises every sound effect (needs numpy and scipy).

@@ -63,6 +63,12 @@ public struct ProgressView<L: View, V: View>: Prim {}
 extension ProgressView where L == EmptyView, V == EmptyView { public init() {}; public init<N: BinaryFloatingPoint>(value: N?, total: N = 1.0) {} }
 public struct Picker<L: View, S: Hashable, C: View>: Prim {}
 extension Picker where L == Text { public init<T: StringProtocol>(_ t: T, selection: Binding<S>, @ViewBuilder content: () -> C) {} }
+public struct DatePicker<L: View>: Prim {}
+extension DatePicker where L == Text { public init<S: StringProtocol>(_ t: S, selection: Binding<Date>) {} }
+public struct Label<T: View, I: View>: Prim {}
+extension Label where T == Text, I == Image { public init<S: StringProtocol>(_ t: S, systemImage: String) {} }
+public struct Menu<L: View, C: View>: Prim { public init(@ViewBuilder content: () -> C, @ViewBuilder label: () -> L) {} }
+public struct ShareLink<L: View>: Prim { public init(item: URL, subject: Text? = nil, message: Text? = nil, @ViewBuilder label: () -> L) {} }
 public protocol PickerStyle {}
 public struct SegmentedPickerStyle: PickerStyle {}
 extension PickerStyle where Self == SegmentedPickerStyle { public static var segmented: SegmentedPickerStyle { none() } }
@@ -229,7 +235,8 @@ public protocol ObservableObject: AnyObject {}
 extension AppStorage where V == String { public init(wrappedValue: V, _ key: String) {} }
 extension AppStorage where V == Double { public init(wrappedValue: V, _ key: String) {} }
 @propertyWrapper @MainActor public struct StateObject<O: ObservableObject> { public init(wrappedValue: @autoclosure @escaping () -> O) {}; public var wrappedValue: O { none() } }
-@MainActor @propertyWrapper public struct ObservedObject<T: ObservableObject> { public init(wrappedValue: T) {}; public var wrappedValue: T { none() } }
+@MainActor @propertyWrapper public struct ObservedObject<T: ObservableObject> { public init(wrappedValue: T) {}; public var wrappedValue: T { none() }; public var projectedValue: Wrapper { none() }
+    @dynamicMemberLookup public struct Wrapper { public subscript<V>(dynamicMember k: ReferenceWritableKeyPath<T, V>) -> Binding<V> { none() } } }
 @propertyWrapper @MainActor public struct EnvironmentObject<O: ObservableObject> { public nonisolated init() {}; public var wrappedValue: O { none() }; public var projectedValue: Wrapper { none() }
     @dynamicMemberLookup public struct Wrapper { public subscript<T>(dynamicMember k: ReferenceWritableKeyPath<O, T>) -> Binding<T> { none() } } }
 
@@ -302,6 +309,7 @@ public struct _M: Prim {}
     public func buttonStyle<S: ButtonStyle>(_ s: S) -> _M { none() }
     public func textFieldStyle<S: TextFieldStyle>(_ s: S) -> _M { none() }
     public func onAppear(perform: (() -> Void)? = nil) -> _M { none() }
+    public func onOpenURL(perform: @escaping (URL) -> Void) -> _M { none() }
     public func onSubmit(_ f: @escaping () -> Void) -> _M { none() }
     public func onChange<V: Equatable>(of v: V, perform: @escaping (V) -> Void) -> _M { none() }
     public func task<T: Equatable>(id: T, priority: TaskPriority = .userInitiated, _ f: @escaping @MainActor @Sendable () async -> Void) -> _M { none() }

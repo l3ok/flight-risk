@@ -17,6 +17,8 @@ settings:
     CURRENT_PROJECT_VERSION: "1"     # every upload to Apple needs a higher one
     # Set your own team in Xcode (Signing & Capabilities) or here, e.g. DEVELOPMENT_TEAM: ABCDE12345
     DEVELOPMENT_TEAM: ""
+    # Where server/ is running, e.g. https://flight-risk-clubs.example.workers.dev. Empty leaves clubs out of the app.
+    CLUB_SERVER: ""
 targets:
   FlightRisk:
     type: application
@@ -36,6 +38,10 @@ targets:
         # All four on iPad, which Split View and Stage Manager require.
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown]
         ITSAppUsesNonExemptEncryption: false
+        ClubServer: $(CLUB_SERVER)
+        CFBundleURLTypes:       # the button on an invite's web page
+          - CFBundleURLName: za.flightrisk
+            CFBundleURLSchemes: [flightrisk]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: za.flightrisk

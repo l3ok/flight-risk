@@ -2,6 +2,7 @@ import FlightRiskCore
 import SwiftUI
 
 struct SetupView: View {
+    @ObservedObject var clubs: ClubHouse
     @Environment(\.theme) private var theme
     @EnvironmentObject var model: AppModel
     @State private var config = GameConfig(kind: .x01)
@@ -13,8 +14,16 @@ struct SetupView: View {
     @State private var editing = false
     @State private var goner: Player?
     @State private var confirmDiscard = false
+    /// The club it's for, or nil to keep it on this device.
+    @State private var club: String?
 
-    private var players: [Player] { picked.compactMap { id in model.save.roster.first { $0.id == id } } }
+    private var seat: ClubSeat? { clubs.seats.first { $0.id == club } }
+    /// Who there is to pick from.
+    private var roster: [Player] {
+        guard let club else { return model.save.roster }
+        return clubs.overviews[club]?.members.map(\.player) ?? []
+    }
+    private var players: [Player] { picked.compactMap { id in roster.first { $0.id == id } } }
     private var ready: Bool { players.count >= config.kind.minPlayers }
 
     var body: some View {
@@ -71,12 +80,19 @@ struct SetupView: View {
             // Start from the last crew and game.
             if let m = model.match {
                 config = m.config
-                picked = m.players.map(\.id).filter { id in model.save.roster.contains { $0.id == id } }
+                club = m.club.flatMap { id in clubs.seats.contains { $0.id == id } ? id : nil }
+                picked = m.players.map(\.id).filter { id in roster.contains { $0.id == id } }
             }
+            if let next = model.nextClub, next != club { club = next; picked = [] }
+            model.nextClub = nil
         }
+        // Somebody may have joined since.
+        .task(id: club) { if let seat { await clubs.refresh(seat) } }
         .sheet(item: $form) { form in
             EditPlayerView(player: form.player) { name, avatar in
-                if var p = form.player {
+                if let seat {
+                    addMember(name, avatar, to: seat)
+                } else if var p = form.player {
                     p.name = name; p.avatar = avatar
                     model.updatePlayer(p)
                 } else {
@@ -103,7 +119,25 @@ struct SetupView: View {
         if model.save.roster.isEmpty { editing = false }
     }
 
-    private func begin() { model.start(config, players: players) }
+    private func begin() { model.start(config, players: players, club: seat?.id) }
+
+    /// Somebody who turned up at the club without a phone.
+    private func addMember(_ name: String, _ avatar: String, to seat: ClubSeat) {
+        Task {
+            await clubs.attempt {
+                let id = try await $0.add(seat, name: name, avatar: avatar)
+                await clubs.refresh(seat)
+                if club == seat.id && picked.count < GameKind.maxPlayers { picked.append(id) }
+            }
+        }
+    }
+
+    private func play(for id: String?) {
+        guard id != club else { return }
+        club = id
+        picked = []
+        editing = false
+    }
 
     private var startButton: some View {
         let need = config.kind.minPlayers
@@ -117,23 +151,29 @@ struct SetupView: View {
 
     private var crew: some View {
         VStack(alignment: .leading, spacing: 14) {
+            if !clubs.seats.isEmpty {
+                HStack(spacing: 8) {
+                    Chip(label: "Just us", on: club == nil) { play(for: nil) }
+                    ForEach(clubs.seats) { s in Chip(label: s.name, on: club == s.id) { play(for: s.id) } }
+                }
+            }
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Who's throwing?").titleFont(27, theme)
-                    Text(model.save.roster.isEmpty ? "Nobody yet. Add your first victim."
+                    Text(seat != nil ? "Counts for the league, and members can watch live." : roster.isEmpty ? "Nobody yet. Add your first victim."
                          : editing ? "Tap someone to rename or delete them." : "Tap in throwing order.")
                         .font(.footnote.weight(.semibold))
                         .opacity(0.8)
                 }
                 Spacer()
-                if !model.save.roster.isEmpty {
+                if club == nil && !roster.isEmpty {
                     Chip(label: editing ? "Done" : "Edit", on: editing) { editing.toggle() }
                         .frame(width: 84)
                         .accessibilityIdentifier("edit-players")
                 }
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 14) {
-                ForEach(model.save.roster) { p in
+                ForEach(roster) { p in
                     let seat = picked.firstIndex(of: p.id)
                     Button { if editing { form = PlayerForm(player: p) } else { toggle(p) } } label: {
                         Token(player: p, seat: seat, editing: editing)
@@ -141,8 +181,10 @@ struct SetupView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(editing ? "Edit \(p.name)" : seat.map { "\(p.name), throws number \($0 + 1)" } ?? "\(p.name), sitting out")
                     .contextMenu {
-                        Button("Edit") { form = PlayerForm(player: p) }
-                        Button("Delete", role: .destructive) { goner = p }
+                        if club == nil {
+                            Button("Edit") { form = PlayerForm(player: p) }
+                            Button("Delete", role: .destructive) { goner = p }
+                        }
                     }
                 }
                 Button { form = PlayerForm(player: nil) } label: { AddToken() }
@@ -317,7 +359,8 @@ struct EditPlayerView: View {
     static let warning = "Their records stay in the hall of fame."
     let player: Player?
     let done: (String, String) -> Void
-    let delete: () -> Void
+    /// Nil if they can't be deleted from here.
+    let delete: (() -> Void)?
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
@@ -325,7 +368,7 @@ struct EditPlayerView: View {
     @State private var confirming = false
     @FocusState private var typing: Bool
 
-    init(player: Player?, done: @escaping (String, String) -> Void, delete: @escaping () -> Void) {
+    init(player: Player?, done: @escaping (String, String) -> Void, delete: (() -> Void)?) {
         self.player = player
         self.done = done
         self.delete = delete
@@ -364,7 +407,7 @@ struct EditPlayerView: View {
                         .buttonStyle(BigButtonStyle(height: 64))
                         .disabled(trimmed.isEmpty)
                         .accessibilityIdentifier("save-player")
-                    if player != nil {
+                    if player != nil && delete != nil {
                         Button("Delete player") { typing = false; confirming = true }
                             .buttonStyle(BigButtonStyle(tone: .danger, height: 52))
                             .accessibilityIdentifier("delete-player")
@@ -377,7 +420,7 @@ struct EditPlayerView: View {
             .toolbar { Button("Cancel") { dismiss() } }
             .onAppear { typing = player == nil }
             .alert("Delete \(player?.name ?? "them")?", isPresented: $confirming) {
-                Button("Delete", role: .destructive) { delete(); dismiss() }
+                Button("Delete", role: .destructive) { delete?(); dismiss() }
                 Button("Keep them", role: .cancel) {}
             } message: { Text(Self.warning) }
         }

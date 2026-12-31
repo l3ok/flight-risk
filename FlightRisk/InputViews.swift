@@ -70,6 +70,8 @@ struct BoardView: View {
     @Environment(\.theme) private var theme
     let match: Match
     let taps: [Int: CGPoint]
+    /// Somebody else's game: nothing to press.
+    var watching = false
     let throwDart: (Dart, CGPoint?) -> Void
     /// Where the finger is right now.
     @GestureState private var finger: CGPoint? = nil
@@ -98,10 +100,10 @@ struct BoardView: View {
                         }
                 )
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Dartboard. Tap where the dart landed, or switch to the keypad.")
+                .accessibilityLabel(watching ? "Dartboard" : "Dartboard. Tap where the dart landed, or switch to the keypad.")
                 .accessibilityIdentifier("board")
 
-                missButton(g)
+                if !watching { missButton(g) }
             }
             .frame(width: side, height: side)
             .position(x: geo.size.width / 2, y: geo.size.height / 2)

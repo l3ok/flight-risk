@@ -354,7 +354,7 @@ public struct GameState: Equatable, Sendable {
     }
 
     /// Bigger is better, whatever the game counts.
-    private func standing(_ i: Int) -> Int {
+    func standing(_ i: Int) -> Int {
         let p = players[i]
         switch config.kind {
         case .x01: return -p.score
@@ -382,13 +382,15 @@ public struct Match: Codable, Equatable, Identifiable, Sendable {
     public internal(set) var players: [Player]
     public private(set) var entries: [Entry] = []
     public private(set) var state: GameState
+    /// The club it's played for, if any. Its players are then club members.
+    public let club: String?
 
-    public init(config: GameConfig, players: [Player], id: UUID = UUID(), date: Date = Date()) {
+    public init(config: GameConfig, players: [Player], club: String? = nil, id: UUID = UUID(), date: Date = Date()) {
         var config = config
         if config.kind == .killer && config.killerNumbers.count != players.count {
             config.killerNumbers = Array((1...20).shuffled().prefix(players.count))
         }
-        self.id = id; self.date = date; self.config = config; self.players = players
+        self.id = id; self.date = date; self.config = config; self.players = players; self.club = club
         state = GameState(config: config, playerCount: players.count)
     }
 
@@ -421,7 +423,7 @@ public struct Match: Codable, Equatable, Identifiable, Sendable {
         return s
     }
 
-    private enum CodingKeys: String, CodingKey { case id, date, config, players, entries }
+    private enum CodingKeys: String, CodingKey { case id, date, config, players, entries, club }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -430,6 +432,7 @@ public struct Match: Codable, Equatable, Identifiable, Sendable {
         config = try c.decode(GameConfig.self, forKey: .config)
         players = try c.decode([Player].self, forKey: .players)
         entries = try c.decode([Entry].self, forKey: .entries)
+        club = try c.decodeIfPresent(String.self, forKey: .club)
         guard !players.isEmpty else {
             throw DecodingError.dataCorruptedError(forKey: .players, in: c, debugDescription: "no players")
         }
@@ -443,5 +446,6 @@ public struct Match: Codable, Equatable, Identifiable, Sendable {
         try c.encode(config, forKey: .config)
         try c.encode(players, forKey: .players)
         try c.encode(entries, forKey: .entries)
+        try c.encodeIfPresent(club, forKey: .club)
     }
 }

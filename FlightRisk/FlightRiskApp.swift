@@ -25,10 +25,11 @@ struct RootView: View {
             Backdrop(dim: model.screen == .home ? 0.05 : model.screen == .play ? 0.3 : 0.45)
             switch model.screen {
             case .home: HomeView()
-            case .setup: SetupView()
+            case .setup: SetupView(clubs: model.clubs)
             case .play: PlayView()
             }
         }
+        .modifier(ClubDoor(clubs: model.clubs))
         .foregroundStyle(model.theme.cream)
         .fontDesign(model.theme.design)
         .tint(model.theme.sun)

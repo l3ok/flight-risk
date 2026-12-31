@@ -3,6 +3,7 @@ import SwiftUI
 import UIKit
 
 struct HomeView: View {
+    @EnvironmentObject var model: AppModel
     @State private var showSettings = false
     @State private var showHall = false
 
@@ -49,6 +50,11 @@ struct HomeView: View {
 
     private var icons: some View {
         HStack(spacing: 10) {
+            if model.clubs.server != nil {
+                Button { model.clubs.isOpen = true } label: { Image(systemName: "person.3.fill") }
+                    .buttonStyle(GhostButtonStyle(width: 56, height: 50))
+                    .accessibilityLabel("Clubs")
+            }
             Button { showHall = true } label: { Image(systemName: "trophy.fill") }
                 .buttonStyle(GhostButtonStyle(width: 56, height: 50))
                 .accessibilityLabel("Hall of fame")
@@ -181,7 +187,7 @@ private struct ThemeCard: View {
 }
 
 /// Gives a system list or form the theme's colours.
-private struct ThemedSheet: ViewModifier {
+struct ThemedSheet: ViewModifier {
     @Environment(\.theme) private var theme
 
     func body(content: Content) -> some View {
@@ -275,7 +281,7 @@ struct HallOfFameView: View {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 16, alignment: .top)], spacing: 16) {
                     ForEach(GameKind.allCases) { kind in
-                        GameRecords(kind: kind, tables: tables.filter { $0.kind == kind })
+                        GameRecords(kind: kind, tables: tables.filter { $0.kind == kind }) { model.strike($0) }
                     }
                 }
                 Text("Races count the darts it took to win, the rest count points. Hold a record to strike it off.")
@@ -292,11 +298,12 @@ struct HallOfFameView: View {
     }
 }
 
-private struct GameRecords: View {
+struct GameRecords: View {
     let kind: GameKind
     let tables: [RecordTable]
+    /// Nil if it isn't theirs to do.
+    let strike: ((Record) -> Void)?
     @Environment(\.theme) private var theme
-    @EnvironmentObject var model: AppModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -335,7 +342,7 @@ private struct GameRecords: View {
         }
         .contentShape(Rectangle())
         .contextMenu {
-            Button("Strike it off", role: .destructive) { model.strike(r) }
+            if let strike { Button("Strike it off", role: .destructive) { strike(r) } }
         }
         .accessibilityElement(children: .combine)
     }

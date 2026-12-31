@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "flight-risk-clubs",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "CLUB", "class_name": "Club" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Club"] }],
+  // Per internet address: starting clubs, and trying invites.
+  "ratelimits": [
+    { "name": "NEW_CLUBS", "namespace_id": "7301", "simple": { "limit": 3, "period": 60 } },
+    { "name": "STRANGERS", "namespace_id": "7302", "simple": { "limit": 30, "period": 60 } }
+  ],
+  "vars": {
+    // Your TestFlight or App Store link, shown on invite pages.
+    "INSTALL_URL": "",
+    // Ten characters from developer.apple.com, so that invite links open the app directly.
+    "APPLE_TEAM_ID": ""
+  }
+}
