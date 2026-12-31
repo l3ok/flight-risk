@@ -52,10 +52,11 @@ final class SoundBoard {
         for name in ["thunk", "thunk2", "thunk3", "boing", "zap"] { player(name, theme)?.prepareToPlay() }
     }
 
-    /// The theme's own version of a sound; the pub's have no prefix.
+    /// The theme's own version of a sound: a recording from the SFX folder if there is one, else the generated one, where
+    /// the pub's have no prefix.
     private func player(_ name: String, _ theme: String) -> AVAudioPlayer? {
         let key = theme + "_" + name
-        if players[key] == nil, let url = Files.url(key, "wav") ?? Files.url(name, "wav") {
+        if players[key] == nil, let url = Files.url("sfx_" + key, "wav") ?? Files.url(key, "wav") ?? Files.url(name, "wav") {
             players[key] = try? AVAudioPlayer(contentsOf: url)
         }
         return players[key]
