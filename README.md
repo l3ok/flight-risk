@@ -35,7 +35,7 @@ Clubs live in `server/`, a Cloudflare Worker with one Durable Object per club. T
     npx wrangler login
     npm run deploy
 
-Put the address it prints in `CLUB_SERVER` in `project.yml` and run `xcodegen generate`. While that's empty the app has no clubs.
+Put the address it prints in `CLUB_SERVER` in `project.yml`, in place of the author's, and run `xcodegen generate`. If it's empty the app has no clubs.
 
 With a paid Apple Developer account, two more things in `server/wrangler.jsonc` (then deploy again):
 
