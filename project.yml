@@ -18,7 +18,7 @@ settings:
     # Set your own team in Xcode (Signing & Capabilities) or here, e.g. DEVELOPMENT_TEAM: ABCDE12345
     DEVELOPMENT_TEAM: ""
     # Where server/ is running. This is the author's: put your own here, or leave it empty for no clubs in the app.
-    CLUB_SERVER: "https://flight-risk-clubs.power-of-technique.workers.dev"
+    CLUB_SERVER: "https://darts.annandale.me"
 targets:
   FlightRisk:
     type: application

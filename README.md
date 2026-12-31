@@ -28,7 +28,8 @@ Start a club, share its invite link, and play games that count. Members get:
 One device scores; pick the club under "Who's throwing?". It works without a signal and catches up later.
 There are no accounts: joining puts a key in the device's keychain. "Use this club on another device" makes a link for a second one.
 
-Clubs live in `server/`, a Cloudflare Worker with one Durable Object per club. To run your own (the free plan will do):
+Clubs live in `server/`, a Cloudflare Worker with one Durable Object per club. To run your own (the free plan will do),
+first delete `routes` in `server/wrangler.jsonc` and set `workers_dev` to `true`, or put your own domain there. Then:
 
     cd server
     npm install

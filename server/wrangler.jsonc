@@ -3,6 +3,9 @@
   "name": "flight-risk-clubs",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
+  // The author's address. Put your own domain here, or delete this and set workers_dev to true for a free workers.dev one.
+  "routes": [{ "pattern": "darts.annandale.me", "custom_domain": true }],
+  "workers_dev": false,
   "durable_objects": { "bindings": [{ "name": "CLUB", "class_name": "Club" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Club"] }],
   // Per internet address: starting clubs, and trying invites.
